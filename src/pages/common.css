@@ -40,6 +40,10 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
+/* Chrome 会给扩展页面注入 body { font-family: 系统字体; font-size: 75% }，
+   不在 body 上重新指定的话，继承下来的字号会缩成 13px × 75% ≈ 10px。
+   用 html > body 提高优先级，不管注入的样式排在前面还是后面都能盖过它 */
+html > body { font: inherit; }
 [hidden] { display: none !important; }
 svg { flex: none; display: block; }
 a { color: var(--accent); text-decoration: none; }
