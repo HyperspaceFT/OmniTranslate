@@ -55,6 +55,20 @@
             <span class="help" id="p-model-help"></span>
           </div>
 
+          <div class="field">
+            <label class="label" for="p-reasoning">思考预算</label>
+            <select id="p-reasoning"></select>
+            <span class="help" id="p-reasoning-help"></span>
+          </div>
+
+          <div class="field" id="p-fast-field">
+            <span class="field-row">
+              <label class="label" for="p-fast">Fast 模式</label>
+              <span class="switch"><input type="checkbox" id="p-fast"><span></span></span>
+            </span>
+            <span class="help" id="p-fast-help"></span>
+          </div>
+
           <details class="advanced">
             <summary>高级</summary>
             <label class="field">
@@ -65,7 +79,7 @@
             <div class="field">
               <label class="label" for="p-extra">附加请求参数（JSON）</label>
               <textarea id="p-extra" rows="3" spellcheck="false"></textarea>
-              <span class="help">合并进请求体，用来关闭或调低思考、换别的参数。留空使用默认值，填 <code>{}</code> 表示不附加。
+              <span class="help">合并进请求体，同名字段会覆盖上面思考预算、Fast 模式生成的字段；写了控制思考的字段时，思考预算不再生成字段。留空使用默认值，填 <code>{}</code> 表示不附加。
                 <button class="link" id="p-extra-reset">恢复默认</button></span>
               <span class="help error" id="p-extra-error"></span>
             </div>

@@ -1,4 +1,7 @@
-import { PROVIDERS, providerById, resolveEndpoint } from '../lib/providers.js';
+import {
+  PROVIDERS, configuredModel, customReasoning, fastNote, providerById, reasoningChoices, reasoningNote, resolveEndpoint,
+  resolveExtraBody, resolveFast, resolveReasoning,
+} from '../lib/providers.js';
 import { LANGUAGES } from '../lib/languages.js';
 import { TOOLBAR_ACTIONS, isConfigured, loadSettings, onSettingsChanged, saveSettings } from '../lib/settings.js';
 import { listModels, streamChat } from '../lib/llm.js';
@@ -128,6 +131,34 @@ function renderModelOptions() {
     : `留空使用默认模型 ${def.defaultModel}`;
 }
 
+// 思考预算和 Fast 的说明跟着当前填的模型变：有的档位、Fast 只对部分模型生效
+function renderReasoning() {
+  const def = providerById(selected);
+  const cfg = { ...settings.providers[selected], ...pendingPatch.providers?.[selected] };
+  const model = configuredModel(def, cfg);
+  const select = $('p-reasoning');
+  // 换了服务就重建选项；同一个服务里用户正在操作下拉框时不去动它
+  if (select.dataset.provider !== selected) {
+    select.replaceChildren(...reasoningChoices(def).map((c) => new Option(c.label, c.id)));
+    select.dataset.provider = selected;
+    select.value = resolveReasoning(def, cfg);
+  } else if (document.activeElement !== select) {
+    select.value = resolveReasoning(def, cfg);
+  }
+  let extra = {};
+  try {
+    extra = resolveExtraBody(def, cfg);
+  } catch {
+    // 附加参数格式不对时那一栏自己会提示
+  }
+  $('p-reasoning-help').textContent = customReasoning(def, extra)
+    ? '附加参数里已经写了控制思考的字段，这一项不生效，以附加参数为准'
+    : reasoningNote(def, model);
+  $('p-fast-field').hidden = !def.fast;
+  $('p-fast').checked = resolveFast(def, cfg);
+  $('p-fast-help').textContent = def.fast ? fastNote(def, model) : '';
+}
+
 // switching 为 true 表示切换到了另一个服务：清掉上一个服务的测试结果和报错
 function renderEditor(switching = false) {
   const def = providerById(selected);
@@ -151,6 +182,7 @@ function renderEditor(switching = false) {
   $('p-model').placeholder = `默认：${def.defaultModel}`;
   setValue('p-model', cfg.model);
   renderModelOptions();
+  renderReasoning();
 
   $('p-max-tokens').placeholder = def.defaultMaxTokens ? `默认 ${def.defaultMaxTokens}` : '默认不传';
   setValue('p-max-tokens', cfg.maxTokens ? String(cfg.maxTokens) : '');
@@ -193,7 +225,16 @@ $('p-custom-url').addEventListener('input', (event) => {
   renderEndpointHelp();
 });
 
-$('p-model').addEventListener('input', (event) => queueSave(providerPatch({ model: event.target.value.trim() })));
+$('p-model').addEventListener('input', (event) => {
+  queueSave(providerPatch({ model: event.target.value.trim() }));
+  renderReasoning();
+});
+
+$('p-reasoning').addEventListener('change', (event) => queueSave(providerPatch({ reasoning: event.target.value }), 0));
+$('p-fast').addEventListener('change', (event) => {
+  queueSave(providerPatch({ fast: event.target.checked }), 0);
+  renderReasoning();
+});
 
 $('p-max-tokens').addEventListener('input', (event) => {
   queueSave(providerPatch({ maxTokens: Math.max(0, Math.floor(Number(event.target.value) || 0)) }));
@@ -212,12 +253,14 @@ $('p-extra').addEventListener('input', (event) => {
   }
   $('p-extra-error').textContent = '';
   queueSave(providerPatch({ extraBody: text }));
+  renderReasoning();
 });
 
 $('p-extra-reset').addEventListener('click', () => {
   $('p-extra').value = '';
   $('p-extra-error').textContent = '';
   queueSave(providerPatch({ extraBody: '' }), 0);
+  renderReasoning();
 });
 
 $('p-make-default').addEventListener('click', () => queueSave({ activeProvider: selected }, 0));

@@ -35,23 +35,31 @@
 
 ## 模型服务
 
-默认模型和参数按 2026 年 12 月各家官方文档选的：翻译讲究快，所以默认用便宜的快速模型，并把思考关掉或调到最低。
-模型名留空就用默认值，以后扩展更新了默认模型会跟着变。
+默认模型和参数按 2026 年 12 月各家官方文档选的。模型名留空就用默认值，以后扩展更新了默认模型会跟着变。
 
-| 服务 | 默认模型 | 默认接口地址 | 默认附加参数 |
-| --- | --- | --- | --- |
-| OpenAI | `gpt-6-luna` | `https://api.openai.com/v1` | `{"reasoning_effort":"low"}` |
-| Anthropic Claude | `claude-sonnet-5-5` | `https://api.anthropic.com/v1`（Messages API） | 无 |
-| Google Gemini | `gemini-3.5-flash-lite` | `https://generativelanguage.googleapis.com/v1beta/openai` | `{"reasoning_effort":"low"}` |
-| xAI Grok | `grok-4.20-0309-non-reasoning` | `https://api.x.ai/v1` | 无 |
-| DeepSeek | `deepseek-flash` | `https://api.deepseek.com` | `{"thinking":{"type":"disabled"}}` |
-| 通义千问 Qwen | `qwen3.8-flash` | 中国 `dashscope.aliyuncs.com` / 国际 `dashscope-intl.aliyuncs.com`（`/compatible-mode/v1`） | `{"enable_thinking":false}` |
-| Kimi | `kimi-k3.1-pro-highspeed` | 中国 `api.moonshot.cn/v1` / 国际 `api.moonshot.ai/v1` | `{"reasoning_effort":"low"}` |
-| MiniMax | `MiniMax-M3.1-Flash` | 中国 `api.minimax.cn/v1`（旧域名 `api.minimaxi.com`）/ 国际 `api.minimax.io/v1` | `{"reasoning_split":true}` |
+| 服务 | 默认模型 | 思考预算（加粗为默认） | Fast 模式 | 默认接口地址 |
+| --- | --- | --- | --- | --- |
+| OpenAI | `gpt-6.1-terra` | **关闭** / 低 / 中 / 高 / 很高 / 最高 | `service_tier: fast`，约 2.5 倍速，2 倍价格，仅 GPT-6.1 Terra、GPT-6 Luna | `https://api.openai.com/v1` |
+| Anthropic Claude | `claude-sonnet-5-5` | **关闭** / 低 / 中 / 高 / 很高 / 最高 | `speed: fast`，仅 Opus 5.5、Fable 5.2、Mythos 5.2 | `https://api.anthropic.com/v1`（Messages API） |
+| Google Gemini | `gemini-4-hydrogen` | **低** / 中 / 高 / 很高（关不掉） | 无 | `https://generativelanguage.googleapis.com/v1beta/openai` |
+| xAI Grok | `grok-4.7` | **低** / 中 / 高 / 很高（关不掉） | 无 | `https://api.x.ai/v1` |
+| DeepSeek | `deepseek-flash` | **关闭** / 低 / 高 / 最高 | 无 | `https://api.deepseek.com` |
+| 通义千问 Qwen | `qwen3.8-flash` | **关闭** / 低 / 中 / 很高 | 无 | 中国 `dashscope.aliyuncs.com` / 国际 `dashscope-intl.aliyuncs.com`（`/compatible-mode/v1`） |
+| Kimi | `kimi-k3.1-pro-highspeed` | **低** / 高 / 最高（关不掉） | 开：`kimi-k3.1-pro-highspeed`，约 2～3 倍速，2 倍价格；关：`kimi-k3.1-pro`。默认跟着模型名，默认模型是高速版所以开着 | 中国 `api.moonshot.cn/v1` / 国际 `api.moonshot.ai/v1` |
+| MiniMax | `MiniMax-M4` | **低** / 中 / 高 / 很高 / 最高（关不掉） | 无 | 中国 `api.minimax.cn/v1`（旧域名 `api.minimaxi.com`）/ 国际 `api.minimax.io/v1` |
 
-- Claude 默认用 Sonnet 5.5 兼顾质量和速度；整页翻译量大时可以换成更快更便宜的 `claude-haiku-5-5`，要最好的质量就换 `claude-opus-5-5`
+- **思考预算**：翻译讲究快，默认选最快的一档：能关的关掉，关不掉的用最低档。各家的写法不一样，扩展会换成对应的参数：
+  OpenAI、Grok、Gemini、Kimi、MiniMax 用 `reasoning_effort`，Claude 用 `output_config.effort`（关闭时 Sonnet 5.5 用 `thinking: between_tools`），
+  DeepSeek 关闭用 `thinking`、开启用 `reasoning_effort`，通义千问用 `enable_thinking` 加 `thinking_budget`。
+  所选档位当前模型不支持时会换成能用的写法：有的退一档（例如 Claude Opus 5.5 关不掉思考，选「关闭」按「低」发送），
+  有的不发（例如 `grok-4.20` 系列不发思考强度）。部分说明会跟着设置页填的模型变
+- 每家都有「不指定」一档：不发任何思考参数，由服务端决定。用代理、中转或者模型不认这些参数（报 400）时选它
+- **Fast 模式**：只有官方提供提速方式的服务才显示开关，价格一般是标准的 2 倍；当前模型不支持时不发这个参数。Grok、Gemini 只有「优先处理」队列（`service_tier: priority`），不算提速，没有加
+- Claude 默认用 Sonnet 5.5 兼顾质量和速度（它不支持 Fast 模式）；整页翻译量大时可以换成更快更便宜的 `claude-haiku-5-5`，要最好的质量就换 `claude-opus-5-5`
+- Grok 4.7 官方文档只列了 Responses API，扩展用的 Chat Completions 接口能否调用没有写明；用不了时把模型换成 `grok-4.20-0309-non-reasoning`
+- 通义千问的 Qwen3.8-Flash-Next 是开源权重，阿里云上对应的托管模型就是 `qwen3.8-flash`
 - 通义千问、Kimi、MiniMax 的中国站和国际站 Key 不通用，接口地址要选和 Key 对应的那个
-- 「附加请求参数」会合并进请求体，用来控制思考等各家特有的参数；留空用上表的默认值，填 `{}` 表示什么都不加
+- 设置页「高级」里的「附加请求参数」会合并进请求体，同名字段覆盖思考预算、Fast 模式生成的字段；附加参数里写了这家控制思考的字段（比如 `reasoning_effort`、`thinking`，Gemini 的 `extra_body.google.thinking_config`）时，思考预算这一项不再生成字段，以附加参数为准。留空用默认值（只有 MiniMax 默认带 `{"reasoning_split":true}`），填 `{}` 表示不附加额外参数（思考预算、Fast 模式照常生效）
 - 推理模型的思考过程不会显示：放在 `reasoning_content` 里的直接忽略，混在正文里的 `<think>…</think>` 会被去掉
 - 「获取模型列表」调用的是各家的 `GET /models`；通义千问和 MiniMax 的兼容接口未必提供，拉不到时直接手动填模型名即可
 

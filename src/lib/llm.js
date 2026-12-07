@@ -1,4 +1,4 @@
-import { resolveEndpoint, resolveExtraBody, resolveModel } from './providers.js';
+import { requestOptions, resolveEndpoint, resolveExtraBody, resolveModel } from './providers.js';
 
 const ANTHROPIC_VERSION = '2023-06-01';
 
@@ -45,22 +45,25 @@ function buildChatRequest(def, cfg, { system, user }, stream) {
   } catch (error) {
     throw new LlmError(`${def.name} 的附加参数不是有效的 JSON 对象：${error.message}`, 'CONFIG');
   }
+  // 思考预算、Fast 模式对应的字段；附加参数放在它们后面，同名字段以附加参数为准。
+  // 附加参数里自己写了控制思考的字段时，思考预算不生成字段
+  const options = requestOptions(def, cfg, extra);
 
   if (def.api === 'anthropic') {
     return {
       url: `${base}/messages`,
       headers,
-      body: { model, max_tokens: limit || 16000, ...extra, system, messages: [{ role: 'user', content: user }], stream },
+      body: { model, max_tokens: limit || 16000, ...options, ...extra, system, messages: [{ role: 'user', content: user }], stream },
     };
   }
-  // 除了附加参数外只发最少的字段：不同服务 / 模型对 temperature 等参数的支持不一样，发了反而容易报错
-  const body = { model, ...extra, messages: [{ role: 'system', content: system }, { role: 'user', content: user }], stream };
+  // 除了思考、Fast 和附加参数外只发最少的字段：不同服务 / 模型对 temperature 等参数的支持不一样，发了反而容易报错
+  const body = { model, ...options, ...extra, messages: [{ role: 'system', content: system }, { role: 'user', content: user }], stream };
   if (limit) body[def.maxTokensField ?? 'max_tokens'] = limit;
   return { url: `${base}/chat/completions`, headers, body };
 }
 
 const STATUS_HINTS = {
-  400: '请求参数有误，常见原因是模型名称不对',
+  400: '请求参数有误，常见原因是模型名称不对，或这个模型不支持所选的思考预算 / Fast 模式（可以把思考预算改成「不指定」试试）',
   401: 'API Key 无效或已过期',
   402: '账户余额不足',
   403: '没有权限，检查 Key 的权限或所在地区',

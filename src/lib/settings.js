@@ -12,6 +12,10 @@ function defaultProviders() {
     customUrl: '',
     // '' 表示用 providers.js 里的默认模型，以后默认模型更新了也能跟上
     model: '',
+    // 思考预算档位，'' 表示用 providers.js 里的默认档位
+    reasoning: '',
+    // Fast 模式，null 表示用 providers.js 里的默认值；只对支持的服务 / 模型生效
+    fast: null,
     // 0 表示用 providers.js 里的默认值
     maxTokens: 0,
     // 附加请求参数（JSON 文本），'' 表示用 providers.js 里的默认值
