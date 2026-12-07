@@ -1,0 +1,103 @@
+body { background: var(--bg-soft); }
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px max(24px, calc((100vw - 880px) / 2));
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+.top .brand { font-size: 15px; }
+.top .brand img { width: 24px; height: 24px; }
+.saved { font-size: 12.5px; transition: opacity 0.3s; }
+.saved.error { color: var(--danger); }
+main { max-width: 880px; margin: 0 auto; padding: 8px 24px 48px; }
+.section { margin-top: 24px; }
+h2 { font-size: 15px; margin: 0 0 6px; }
+.hint { margin: 0 0 12px; color: var(--muted); }
+.card {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+
+/* 服务列表 + 编辑区 */
+.providers { display: grid; grid-template-columns: 200px 1fr; gap: 14px; align-items: start; }
+@media (max-width: 680px) { .providers { grid-template-columns: 1fr; } }
+.provider-list { display: flex; flex-direction: column; gap: 4px; }
+.provider-list button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  text-align: left;
+  border: 1px solid transparent;
+}
+.provider-list button:hover { background: var(--hover); }
+.provider-list button.active { background: var(--bg); border-color: var(--border); box-shadow: var(--shadow); font-weight: 600; }
+.provider-list .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border); flex: none; }
+.provider-list .dot.on { background: var(--ok); }
+.provider-list .tag { margin-left: auto; font-size: 11px; font-weight: 600; color: var(--accent); }
+
+.provider-editor { padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; }
+.editor-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.editor-head h3 { margin: 0; font-size: 16px; }
+.editor-head a { display: inline-flex; align-items: center; gap: 3px; font-size: 12.5px; }
+.editor-head a svg { width: 13px; height: 13px; }
+.spacer { flex: 1; }
+.badge { padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 600; }
+
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field .label { font-weight: 600; font-size: 12.5px; }
+.field input, .field select, .field textarea { width: 100%; }
+.with-button { display: flex; gap: 6px; align-items: center; }
+.with-button input { flex: 1; }
+.with-button .icon-btn { border: 1px solid var(--border); }
+.help { font-size: 12px; color: var(--muted); }
+.help.error { color: var(--danger); }
+.help code { font-family: ui-monospace, Consolas, monospace; background: var(--hover); padding: 0 4px; border-radius: 4px; }
+button.link { color: var(--accent); font-size: 12px; }
+button.link:hover { text-decoration: underline; }
+textarea#p-extra { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
+
+.advanced summary { cursor: pointer; color: var(--muted); font-size: 12.5px; user-select: none; }
+.advanced[open] summary { margin-bottom: 12px; }
+.advanced .field + .field { margin-top: 12px; }
+.advanced input[type="number"] { width: 180px; }
+
+.editor-foot { display: flex; align-items: center; gap: 12px; padding-top: 4px; }
+.test-result { font-size: 12.5px; color: var(--muted); }
+.test-result.ok { color: var(--ok); }
+.test-result.error { color: var(--danger); }
+
+/* 普通表单 */
+.form { padding: 4px 18px; }
+.form .row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.form .row:last-child { border-bottom: 0; }
+.form .row.column { flex-direction: column; align-items: stretch; gap: 8px; }
+.form select { min-width: 200px; }
+.form textarea { width: 100%; }
+.checks { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.checks label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.checks input { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; }
+#shortcuts .row { padding: 10px 0; }
+kbd {
+  padding: 2px 8px;
+  border-radius: 6px;
+  font: 12px/1.5 ui-monospace, Consolas, monospace;
+  background: var(--bg-sunken);
+  border: 1px solid var(--border);
+}
+.about { margin-top: 32px; font-size: 12px; text-align: center; }

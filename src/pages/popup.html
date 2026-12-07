@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>OmniTranslate</title>
+  <link rel="stylesheet" href="common.css">
+  <link rel="stylesheet" href="popup.css">
+  <script src="../shared/icons.js"></script>
+  <script type="module" src="popup.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><img src="../../icons/icon-32.png" alt="">OmniTranslate</div>
+    <button class="icon-btn" id="open-options" title="设置" aria-label="设置" data-icon="settings"></button>
+  </header>
+
+  <div class="banner" id="no-key" hidden>
+    <span id="no-key-text">还没有填写 API Key</span>
+    <button class="btn small primary" id="setup">去设置</button>
+  </div>
+
+  <main>
+    <button class="btn primary toggle" id="toggle-page">
+      <span data-icon="globe"></span><span id="toggle-label">翻译此页面</span><kbd id="toggle-key">Alt+A</kbd>
+    </button>
+    <p class="page-status" id="page-status" hidden></p>
+
+    <div class="rows">
+      <div class="row">
+        <span>显示方式</span>
+        <div class="segmented" id="page-mode">
+          <button data-mode="bilingual">双语对照</button>
+          <button data-mode="translation">仅译文</button>
+        </div>
+      </div>
+      <div class="row">
+        <label for="target-lang">译为</label>
+        <select id="target-lang"></select>
+      </div>
+      <div class="row">
+        <label for="provider">模型服务</label>
+        <select id="provider"></select>
+      </div>
+      <div class="row model-row">
+        <span class="muted">模型</span>
+        <span class="model" id="model"></span>
+      </div>
+      <div class="row site-row">
+        <label for="site-toolbar">在 <b id="site-name"></b> 显示划词工具栏</label>
+        <span class="switch"><input type="checkbox" id="site-toolbar"><span></span></span>
+      </div>
+      <div class="row site-row">
+        <label for="site-auto">总是翻译这个网站</label>
+        <span class="switch"><input type="checkbox" id="site-auto"><span></span></span>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <button class="btn" id="open-sidepanel"><span data-icon="sidepanel"></span>打开侧边栏<kbd id="sidepanel-key">Alt+S</kbd></button>
+  </footer>
+</body>
+</html>

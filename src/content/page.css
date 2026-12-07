@@ -1,0 +1,54 @@
+/* 网页翻译插进页面的译文。由 manifest 注入，不受网页 CSP 限制 */
+omni-tr {
+  font: inherit;
+  color: inherit;
+  text-decoration: inherit;
+}
+omni-tr.omni-block {
+  display: block !important;
+  margin: 0.3em 0 0 !important;
+}
+omni-tr.omni-inline {
+  display: inline !important;
+  margin: 0 0 0 0.4em !important;
+}
+omni-tr.omni-loading::after {
+  content: "···";
+  display: inline-block;
+  opacity: 0.45;
+  animation: omni-tr-pulse 1.1s ease-in-out infinite;
+}
+@keyframes omni-tr-pulse {
+  50% { opacity: 0.12; }
+}
+omni-tr.omni-error {
+  color: #d14343 !important;
+  font-size: 0.85em !important;
+  cursor: pointer;
+  text-decoration: underline dotted !important;
+}
+
+/* 仅译文：隐藏块里的原文（直接的文字靠 font-size: 0，子元素直接隐藏），译文用块原来的字号和行高。
+   font-size: 0 会把以 em 为单位的边距、列表符号也缩成 0，这些值由 page.js 事先算好存进变量 */
+.omni-only {
+  font-size: 0 !important;
+  margin-top: var(--omni-mt) !important;
+  margin-bottom: var(--omni-mb) !important;
+  padding: var(--omni-pt) var(--omni-pr) var(--omni-pb) var(--omni-pl) !important;
+  max-width: var(--omni-maxw) !important;
+  min-width: var(--omni-minw) !important;
+  min-height: var(--omni-minh) !important;
+  text-indent: var(--omni-ti) !important;
+}
+.omni-only::marker {
+  font-size: var(--omni-fs, 16px);
+}
+.omni-only > :not(omni-tr) {
+  display: none !important;
+}
+.omni-only > omni-tr {
+  display: inline !important;
+  margin: 0 !important;
+  font-size: var(--omni-fs, 16px) !important;
+  line-height: var(--omni-lh, normal) !important;
+}

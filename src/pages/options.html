@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OmniTranslate 设置</title>
+  <link rel="stylesheet" href="common.css">
+  <link rel="stylesheet" href="options.css">
+  <script src="../shared/icons.js"></script>
+  <script type="module" src="options.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><img src="../../icons/icon-32.png" alt="">OmniTranslate 设置</div>
+    <span class="saved muted" id="saved" aria-live="polite"></span>
+  </header>
+
+  <main>
+    <section class="section" id="providers-section">
+      <h2>模型服务</h2>
+      <p class="hint">填好 API Key 就能用。API Key 只保存在这台电脑的浏览器里，请求直接发给对应的服务商，不经过任何中转。</p>
+      <div class="providers">
+        <nav class="provider-list" id="provider-list" aria-label="模型服务"></nav>
+        <div class="provider-editor card" id="editor">
+          <div class="editor-head">
+            <h3 id="p-name"></h3>
+            <a id="p-key-link" target="_blank" rel="noreferrer">获取 API Key<span data-icon="external"></span></a>
+            <span class="spacer"></span>
+            <span class="badge" id="p-default-badge">默认服务</span>
+            <button class="btn small" id="p-make-default">设为默认</button>
+          </div>
+
+          <label class="field">
+            <span class="label">API Key</span>
+            <span class="with-button">
+              <input type="password" id="p-key" autocomplete="off" spellcheck="false" placeholder="粘贴 API Key">
+              <button class="icon-btn" id="p-key-toggle" title="显示 / 隐藏" aria-label="显示或隐藏 API Key" data-icon="eye"></button>
+            </span>
+          </label>
+
+          <div class="field">
+            <label class="label" for="p-endpoint">接口地址</label>
+            <select id="p-endpoint"></select>
+            <input type="url" id="p-custom-url" spellcheck="false" placeholder="例如 https://my-proxy.example.com/v1" hidden>
+            <span class="help" id="p-endpoint-help"></span>
+          </div>
+
+          <div class="field">
+            <label class="label" for="p-model">模型</label>
+            <span class="with-button">
+              <input type="text" id="p-model" list="p-models" spellcheck="false" autocomplete="off">
+              <button class="btn small" id="p-fetch-models">获取模型列表</button>
+            </span>
+            <datalist id="p-models"></datalist>
+            <span class="help" id="p-model-help"></span>
+          </div>
+
+          <details class="advanced">
+            <summary>高级</summary>
+            <label class="field">
+              <span class="label">最大输出 tokens</span>
+              <input type="number" id="p-max-tokens" min="0" step="256">
+              <span class="help" id="p-max-tokens-help"></span>
+            </label>
+            <div class="field">
+              <label class="label" for="p-extra">附加请求参数（JSON）</label>
+              <textarea id="p-extra" rows="3" spellcheck="false"></textarea>
+              <span class="help">合并进请求体，用来关闭或调低思考、换别的参数。留空使用默认值，填 <code>{}</code> 表示不附加。
+                <button class="link" id="p-extra-reset">恢复默认</button></span>
+              <span class="help error" id="p-extra-error"></span>
+            </div>
+          </details>
+
+          <div class="editor-foot">
+            <button class="btn primary" id="p-test" data-icon="send">测试连接</button>
+            <span class="test-result" id="p-test-result" aria-live="polite"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>翻译</h2>
+      <div class="card form">
+        <div class="row">
+          <label for="target-lang">目标语言</label>
+          <select id="target-lang"></select>
+        </div>
+        <div class="row">
+          <label for="alt-lang">原文已经是目标语言时，改译为</label>
+          <select id="alt-lang"></select>
+        </div>
+        <div class="row">
+          <label for="page-provider">网页翻译使用</label>
+          <select id="page-provider"></select>
+        </div>
+        <div class="row">
+          <span>网页翻译显示方式</span>
+          <div class="segmented" id="page-mode">
+            <button data-mode="bilingual">双语对照</button>
+            <button data-mode="translation">仅译文</button>
+          </div>
+        </div>
+        <div class="row column">
+          <label for="translate-style">翻译要求（可选，附加在提示词后面）</label>
+          <textarea id="translate-style" rows="3" placeholder="例如：这是技术文档，专业术语保留英文原文；语气轻松口语化"></textarea>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>划词工具栏</h2>
+      <div class="card form">
+        <div class="row">
+          <label for="toolbar-enabled">选中文字后显示工具栏</label>
+          <span class="switch"><input type="checkbox" id="toolbar-enabled"><span></span></span>
+        </div>
+        <div class="row column">
+          <span>工具栏上的按钮</span>
+          <div class="checks" id="toolbar-actions"></div>
+        </div>
+        <div class="row column">
+          <label for="disabled-sites">不显示工具栏的网站（每行一个域名）</label>
+          <textarea id="disabled-sites" rows="3" spellcheck="false" placeholder="例如 docs.google.com"></textarea>
+        </div>
+        <div class="row column">
+          <label for="auto-sites">打开就自动翻译的网站（每行一个域名）</label>
+          <textarea id="auto-sites" rows="3" spellcheck="false" placeholder="例如 news.ycombinator.com"></textarea>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>快捷键</h2>
+      <div class="card form">
+        <div id="shortcuts"></div>
+        <div class="row">
+          <span class="muted">在 Chrome 的扩展快捷键页面里修改</span>
+          <button class="btn small" id="edit-shortcuts">修改快捷键</button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="about muted" id="about"></footer>
+  </main>
+</body>
+</html>

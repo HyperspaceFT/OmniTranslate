@@ -1,0 +1,101 @@
+body { min-width: 280px; background: var(--bg-soft); }
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 12px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+.top .brand { flex: none; }
+.top select { margin-left: auto; max-width: 150px; font-size: 12.5px; }
+main { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+
+.tasks { display: flex; width: 100%; }
+.tasks button { flex: 1; }
+
+.card {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.input-card:focus-within { border-color: var(--accent); }
+textarea#input {
+  display: block;
+  width: 100%;
+  min-height: 120px;
+  max-height: 50vh;
+  border: 0;
+  border-radius: 0;
+  padding: 10px 12px;
+  font-size: 14px;
+  background: transparent;
+  resize: vertical;
+}
+textarea#input:focus-visible { outline: none; }
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-top: 1px solid var(--border);
+}
+.input-card .bar { border-top-color: transparent; }
+.spacer { flex: 1; }
+.count { font-size: 12px; padding-left: 4px; }
+.lang { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.lang select { font-size: 12.5px; }
+#run { min-width: 72px; }
+
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+  font-size: 12.5px;
+}
+
+.output {
+  padding: 12px 14px;
+  min-height: 60px;
+  max-height: 60vh;
+  overflow: auto;
+  font-size: 14px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.output.md { white-space: normal; }
+.output.streaming::after { content: "▍"; color: var(--accent); animation: blink 1s steps(2) infinite; }
+.output.waiting::after { content: "思考中…"; color: var(--muted); font-size: 13px; animation: pulse 1.4s ease-in-out infinite; }
+.output .error { color: var(--danger); white-space: normal; }
+.meta { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+@keyframes blink { 50% { opacity: 0; } }
+@keyframes pulse { 50% { opacity: 0.35; } }
+
+.history-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 2px; }
+.history-head > span { display: flex; align-items: center; gap: 6px; font-size: 12.5px; }
+#history-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+#history-list li button {
+  width: 100%;
+  display: block;
+  text-align: left;
+  padding: 8px 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+#history-list li button:hover { border-color: var(--accent); }
+.h-top { display: flex; gap: 6px; align-items: center; font-size: 11.5px; color: var(--muted); }
+.h-task { padding: 0 6px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.h-text, .h-out { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.h-text { margin-top: 3px; }
+.h-out { color: var(--muted); font-size: 12px; }

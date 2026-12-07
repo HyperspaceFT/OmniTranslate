@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OmniTranslate</title>
+  <link rel="stylesheet" href="common.css">
+  <link rel="stylesheet" href="sidepanel.css">
+  <script src="../shared/icons.js"></script>
+  <script src="../shared/markdown.js"></script>
+  <script type="module" src="sidepanel.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><img src="../../icons/icon-32.png" alt="">OmniTranslate</div>
+    <select id="provider" aria-label="模型服务" title="模型服务"></select>
+    <button class="icon-btn" id="open-options" title="设置" aria-label="设置" data-icon="settings"></button>
+  </header>
+
+  <main>
+    <div class="segmented tasks" id="tasks" role="tablist" aria-label="任务"></div>
+
+    <section class="card input-card">
+      <textarea id="input" rows="7" placeholder="输入或粘贴文字，Ctrl+Enter 执行" spellcheck="false"></textarea>
+      <div class="bar">
+        <span class="count muted" id="count"></span>
+        <button class="icon-btn" id="clear" title="清空" aria-label="清空" data-icon="trash"></button>
+        <span class="spacer"></span>
+        <label class="lang" id="lang-wrap">译为 <select id="target-lang"></select></label>
+        <button class="btn primary" id="run"><span id="run-label">翻译</span></button>
+      </div>
+    </section>
+
+    <div class="banner" id="no-key" hidden>
+      <span id="no-key-text"></span>
+      <button class="btn small primary" id="setup">去设置</button>
+    </div>
+
+    <section class="card output-card" id="output-card" hidden>
+      <div class="output" id="output" aria-live="polite"></div>
+      <div class="bar">
+        <span class="meta muted" id="meta"></span>
+        <span class="spacer"></span>
+        <button class="btn small ghost" id="use-output" title="把结果放进输入框，继续处理" data-icon="replace">用作输入</button>
+        <button class="btn small" id="copy" data-icon="copy">复制</button>
+      </div>
+    </section>
+
+    <section class="history" id="history" hidden>
+      <div class="history-head">
+        <span class="muted"><span data-icon="history"></span>历史记录</span>
+        <button class="btn small ghost" id="clear-history">清空</button>
+      </div>
+      <ul id="history-list"></ul>
+    </section>
+  </main>
+</body>
+</html>
