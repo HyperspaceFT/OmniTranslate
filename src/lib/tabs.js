@@ -1,5 +1,5 @@
 // 内容脚本：标签页在扩展安装 / 更新之前就打开了的话里面没有，用到时再注入。顺序和 manifest 里一致
-const CONTENT_JS = ['src/shared/markdown.js', 'src/shared/icons.js', 'src/content/core.js', 'src/content/selection.js', 'src/content/page.js'];
+const CONTENT_JS = ['src/shared/markdown.js', 'src/shared/icons.js', 'src/content/core.js', 'src/content/selection.js', 'src/content/page.js', 'src/content/dock.js'];
 const CONTENT_CSS = ['src/content/page.css'];
 
 // 给标签页里的内容脚本发消息；没有内容脚本就先注入再发。失败时返回 { error }

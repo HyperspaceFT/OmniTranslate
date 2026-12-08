@@ -1,11 +1,23 @@
 import { PROVIDERS, resolveModel } from './lib/providers.js';
 import { LANGUAGES } from './lib/languages.js';
 import { TASKS } from './lib/prompts.js';
-import { isConfigured, loadSettings, saveSettings } from './lib/settings.js';
+import { getEnabledModelCatalog, isConfigured, loadSettings, resolveTaskSelection, saveSettings } from './lib/settings.js';
 import { runTask } from './lib/tasks.js';
 import { sendToTab } from './lib/tabs.js';
 
+// 点击浏览器工具栏扩展图标直接展开 / 收起侧边栏（需配合 manifest 不设置 default_popup）
+function ensureSidePanelBehavior() {
+  chrome.sidePanel
+    .setPanelBehavior({ openPanelOnActionClick: true })
+    .catch((error) => console.warn('[OmniTranslate] 设置侧边栏点击行为失败', error.message));
+}
+
+ensureSidePanelBehavior();
+
+chrome.runtime.onStartup.addListener(ensureSidePanelBehavior);
+
 chrome.runtime.onInstalled.addListener(({ reason }) => {
+  ensureSidePanelBehavior();
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({ id: 'translate-selection', title: '翻译“%s”', contexts: ['selection'] });
     chrome.contextMenus.create({ id: 'sidepanel-selection', title: '在侧边栏中处理“%s”', contexts: ['selection'] });
@@ -76,9 +88,31 @@ chrome.storage.onChanged.addListener((changes, area) => {
   }, 300);
 });
 
-// 给内容脚本的设置：去掉 API Key，只说哪些服务配好了
+// 把解析后的选择精简成可序列化对象（不含 provider 定义函数与 API Key）
+function publicSelection(sel) {
+  return {
+    providerId: sel.providerId,
+    providerName: sel.providerName,
+    model: sel.model,
+    displayModel: sel.displayModel,
+    reasoning: sel.reasoning,
+    fast: sel.fast,
+    supportsFast: sel.supportsFast,
+    fastVariantOn: sel.fastVariantOn,
+    fastVariantOff: sel.fastVariantOff,
+    fastNote: sel.fastNote,
+    supportsReasoning: sel.supportsReasoning,
+    reasoningLevels: sel.reasoningLevels,
+    reasoningNote: sel.reasoningNote,
+    configured: sel.configured,
+    isPageDedicated: sel.isPageDedicated,
+  };
+}
+
+// 给内容脚本的设置：去掉 API Key，只说哪些服务配好了、启用了哪些模型及对应能力
 function contentConfig(settings) {
   const { providers, ...rest } = settings;
+  const catalog = getEnabledModelCatalog(settings);
   return {
     settings: rest,
     languages: LANGUAGES,
@@ -89,11 +123,20 @@ function contentConfig(settings) {
       model: resolveModel(p, providers[p.id]),
       configured: isConfigured(settings, p.id),
     })),
+    modelCatalog: catalog,
+    activeSelection: publicSelection(resolveTaskSelection(settings, 'translate')),
+    pageSelection: publicSelection(resolveTaskSelection(settings, 'page')),
   };
 }
 
-// 内容脚本只能改这几项设置
-const CONTENT_WRITABLE = new Set(['targetLang', 'pageMode', 'activeProvider']);
+// 内容脚本只能改这几项非敏感设置
+const CONTENT_WRITABLE = new Set([
+  'targetLang', 'pageMode', 'bilingualStyle',
+  'activeProvider', 'activeModel', 'activeReasoning', 'activeFast',
+  'pageProvider', 'pageModel', 'pageReasoning', 'pageFast',
+  'floatingBallEnabled', 'floatingBallSide', 'floatingBallY',
+]);
+const SITE_LIST_KEYS = new Set(['autoTranslateSites', 'floatingBallDisabledSites', 'disabledSites']);
 
 const handlers = {
   async getConfig() {
@@ -101,13 +144,30 @@ const handlers = {
   },
   async saveSettings({ patch }) {
     const allowed = Object.fromEntries(Object.entries(patch ?? {}).filter(([k]) => CONTENT_WRITABLE.has(k)));
-    await saveSettings(allowed);
-    return { ok: true };
+    const updated = await saveSettings(allowed);
+    return { ok: true, config: contentConfig(updated) };
+  },
+  async toggleSiteSetting({ key, on }, sender) {
+    if (!SITE_LIST_KEYS.has(key)) throw new Error('不支持的站点设置项');
+    const url = sender?.tab?.url ? new URL(sender.tab.url) : null;
+    if (!url || !['http:', 'https:', 'file:'].includes(url.protocol)) throw new Error('当前页面不支持按站点设置');
+    const host = url.hostname.toLowerCase();
+    const current = await loadSettings();
+    const rest = (current[key] ?? []).filter((item) => item !== host);
+    const updated = await saveSettings({ [key]: on ? [...rest, host] : rest });
+    return { ok: true, config: contentConfig(updated) };
   },
   openSidePanel({ text, task }, sender) {
-    queueSidePanelInput(text ?? '', task ?? 'translate');
-    // 内容脚本里的点击能不能算作用户操作要看 Chrome 版本，打不开时让页面提示用户点工具栏图标
-    return chrome.sidePanel.open({ windowId: sender.tab.windowId }).then(() => ({ ok: true }), (e) => ({ error: e.message }));
+    const windowId = sender?.tab?.windowId;
+    if (windowId === undefined) {
+      if (text) queueSidePanelInput(text, task ?? 'translate');
+      return Promise.resolve({ error: '无法定位当前窗口' });
+    }
+    // 先同步调用 chrome.sidePanel.open 保留用户手势，再把待处理文本写入 session 存储；
+    // 即便某些 Chrome 版本拒绝从内容脚本跨消息打开侧边栏，文字也会放进 session 供用户点工具栏图标查看
+    const openPromise = chrome.sidePanel.open({ windowId });
+    if (text) queueSidePanelInput(text, task ?? 'translate');
+    return openPromise.then(() => ({ ok: true }), (e) => ({ error: e.message }));
   },
   async openOptions() {
     await chrome.runtime.openOptionsPage();
@@ -118,9 +178,13 @@ const handlers = {
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   const handler = handlers[message?.type];
   if (!handler) return false;
-  Promise.resolve()
-    .then(() => handler(message, sender))
-    .then(sendResponse, (error) => sendResponse({ error: error.message ?? String(error) }));
+  // 必须同步调用 handler（不能包在 Promise.resolve().then 里），否则微任务会让 chrome.sidePanel.open 丢失 user gesture
+  try {
+    Promise.resolve(handler(message, sender))
+      .then(sendResponse, (error) => sendResponse({ error: error.message ?? String(error) }));
+  } catch (error) {
+    sendResponse({ error: error.message ?? String(error) });
+  }
   return true;
 });
 

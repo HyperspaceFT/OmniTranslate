@@ -1,14 +1,19 @@
 import {
-  PROVIDERS, configuredModel, customReasoning, fastNote, providerById, reasoningChoices, reasoningNote, resolveEndpoint,
-  resolveExtraBody, resolveFast, resolveReasoning,
+  PROVIDERS, configuredModel, customReasoning, defaultFastForModel, fastModelVariant, fastNote, providerById,
+  reasoningChoices, reasoningNote, resolveEndpoint, resolveExtraBody, resolveFast, resolveReasoning,
+  resolveReasoningForModel, supportsFast, supportsReasoning,
 } from '../lib/providers.js';
 import { LANGUAGES } from '../lib/languages.js';
-import { TOOLBAR_ACTIONS, isConfigured, loadSettings, onSettingsChanged, saveSettings } from '../lib/settings.js';
+import {
+  TOOLBAR_ACTIONS, getEnabledModelCatalog, isConfigured, loadSettings, onSettingsChanged, resolveEnabledModels,
+  resolveTaskSelection, saveSettings,
+} from '../lib/settings.js';
 import { listModels, streamChat } from '../lib/llm.js';
 import { stripThinking } from '../lib/prompts.js';
 
 const $ = (id) => document.getElementById(id);
-for (const el of document.querySelectorAll('[data-icon]')) el.prepend(globalThis.OmniIcons.create(el.dataset.icon, 16));
+const icon = (name, size = 15) => globalThis.OmniIcons.create(name, size);
+for (const el of document.querySelectorAll('[data-icon]')) el.prepend(icon(el.dataset.icon, 15));
 
 const ACTION_LABELS = {
   translate: '翻译',
@@ -24,6 +29,15 @@ let settings = await loadSettings();
 let selected = settings.activeProvider;
 // 本次打开设置页时从服务端拉到的模型列表，按服务存
 const fetchedModels = {};
+
+// ---------- 左侧导航高亮 ----------
+
+const navItems = [...document.querySelectorAll('.nav-item')];
+for (const item of navItems) {
+  item.addEventListener('click', () => {
+    for (const n of navItems) n.classList.toggle('active', n === item);
+  });
+}
 
 // ---------- 保存 ----------
 
@@ -53,9 +67,11 @@ async function flushSave() {
   try {
     settings = await saveSettings(patch);
     showSaved('已保存');
+    renderEnabledSummary();
     renderProviderList();
     renderEditorHead();
-    renderPageProvider();
+    renderEnabledModels();
+    renderPageModelControls();
   } catch (error) {
     showSaved(`保存失败：${error.message}`, true);
   }
@@ -70,28 +86,126 @@ function showSaved(text, isError = false) {
   savedTimer = setTimeout(() => { el.style.opacity = '0'; }, isError ? 5000 : 1500);
 }
 
-// 别的页面（弹出页、侧边栏）改了设置时同步过来；正在编辑的输入框不动
+// 别的页面（弹出页、侧边栏、悬浮球）改了设置时同步过来；正在编辑的输入框不动
 function setValue(id, value) {
   const el = $(id);
-  if (document.activeElement !== el) el.value = value;
+  if (el && document.activeElement !== el) el.value = value;
 }
 
-function providerPatch(cfg) {
-  return { providers: { [selected]: cfg } };
+function providerPatch(cfg, providerId = selected) {
+  return { providers: { [providerId]: cfg } };
 }
 
-// ---------- 模型服务 ----------
+function currentProviderCfg(id = selected) {
+  return { ...settings.providers[id], ...pendingPatch.providers?.[id] };
+}
+
+function currentEnabledList(id = selected) {
+  return resolveEnabledModels(providerById(id), currentProviderCfg(id));
+}
+
+function setEnabledList(id, list) {
+  const clean = [...new Set(list.map((m) => m.trim()).filter(Boolean))];
+  queueSave(providerPatch({ enabledModels: clean }, id), 0);
+  // 先乐观更新本地内存以便 UI 立即响应
+  settings.providers[id].enabledModels = clean;
+  renderEnabledSummary();
+  renderProviderList();
+  if (id === selected) {
+    renderEnabledModels();
+    renderFetchedList();
+  }
+  renderPageModelControls();
+}
+
+function toggleModelEnabled(id, modelId) {
+  const list = currentEnabledList(id);
+  const next = list.includes(modelId) ? list.filter((m) => m !== modelId) : [...list, modelId];
+  setEnabledList(id, next);
+}
+
+// ---------- 已启用模型总览 ----------
+
+function renderEnabledSummary() {
+  const box = $('enabled-summary');
+  const configuredGroups = PROVIDERS
+    .filter((p) => isConfigured(settings, p.id))
+    .map((p) => ({
+      provider: p,
+      models: resolveEnabledModels(p, currentProviderCfg(p.id)),
+    }))
+    .filter((g) => g.models.length);
+
+  const total = configuredGroups.reduce((sum, g) => sum + g.models.length, 0);
+  $('enabled-total').textContent = `${total} 个`;
+
+  if (!total) {
+    const empty = document.createElement('div');
+    empty.className = 'summary-empty';
+    empty.textContent = PROVIDERS.some((p) => isConfigured(settings, p.id))
+      ? '当前已配置的服务尚未勾选启用模型，请在下方勾选想要快捷切换的模型。'
+      : '请先在下方选择一家模型服务并填写 API Key，勾选的模型会自动出现在快捷下拉菜单中。';
+    box.replaceChildren(empty);
+    return;
+  }
+
+  const chips = [];
+  for (const { provider, models } of configuredGroups) {
+    for (const modelId of models) {
+      const chip = document.createElement('span');
+      chip.className = 'summary-chip';
+
+      const pTag = document.createElement('span');
+      pTag.className = 'p-tag';
+      pTag.textContent = provider.name;
+
+      const mName = document.createElement('span');
+      mName.className = 'm-name';
+      mName.textContent = modelId;
+
+      chip.append(pTag, mName);
+      if (supportsFast(provider, modelId)) {
+        const zap = document.createElement('span');
+        zap.className = 'zap-dot';
+        zap.title = '支持 Fast 模式';
+        zap.append(icon('zap', 12));
+        chip.append(zap);
+      }
+
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'chip-x';
+      removeBtn.title = `取消启用 ${modelId}`;
+      removeBtn.setAttribute('aria-label', `取消启用 ${modelId}`);
+      removeBtn.append(icon('close', 11));
+      removeBtn.addEventListener('click', () => toggleModelEnabled(provider.id, modelId));
+      chip.append(removeBtn);
+
+      chips.push(chip);
+    }
+  }
+  box.replaceChildren(...chips);
+}
+
+// ---------- 模型服务列表与编辑区 ----------
 
 function renderProviderList() {
   $('provider-list').replaceChildren(...PROVIDERS.map((p) => {
     const button = document.createElement('button');
+    button.type = 'button';
     button.classList.toggle('active', p.id === selected);
     const dot = document.createElement('span');
     dot.className = `dot${isConfigured(settings, p.id) ? ' on' : ''}`;
     dot.title = isConfigured(settings, p.id) ? '已填写 API Key' : '未填写 API Key';
     const name = document.createElement('span');
+    name.className = 'p-label';
     name.textContent = p.name;
-    button.append(dot, name);
+    const count = document.createElement('span');
+    count.className = 'count-pill';
+    const enabledCount = resolveEnabledModels(p, currentProviderCfg(p.id)).length;
+    count.textContent = String(enabledCount);
+    count.title = `已启用 ${enabledCount} 个模型`;
+    button.append(dot, name, count);
     if (p.id === settings.activeProvider) {
       const tag = document.createElement('span');
       tag.className = 'tag';
@@ -116,28 +230,109 @@ function renderEditorHead() {
 
 function renderEndpointHelp() {
   const def = providerById(selected);
-  const cfg = settings.providers[selected];
-  const base = resolveEndpoint(def, { ...cfg, ...pendingPatch.providers?.[selected] });
+  const base = resolveEndpoint(def, currentProviderCfg(selected));
   $('p-endpoint-help').textContent = base ? `请求发到 ${base}${def.api === 'anthropic' ? '/messages' : '/chat/completions'}` : '';
 }
 
 function renderModelOptions() {
   const def = providerById(selected);
   const fetched = fetchedModels[selected] ?? [];
-  const ids = [...new Set([...def.models, ...fetched])];
+  const enabled = currentEnabledList(selected);
+  const ids = [...new Set([...def.models, ...enabled, ...fetched])];
   $('p-models').replaceChildren(...ids.map((id) => new Option(id, id)));
-  $('p-model-help').textContent = fetched.length
-    ? `已从服务端获取 ${fetched.length} 个模型，点输入框或输入关键字选择`
-    : `留空使用默认模型 ${def.defaultModel}`;
+  $('p-model-help').textContent = `留空使用默认模型 ${def.defaultModel}`;
+  $('p-fetch-help').textContent = fetched.length
+    ? `已从服务端拉取 ${fetched.length} 个模型，可在下方筛选并勾选启用`
+    : '点击芯片即可启用或取消启用模型；也可以手动添加或从服务端拉取完整列表';
+}
+
+function renderEnabledModels() {
+  const def = providerById(selected);
+  const enabled = currentEnabledList(selected);
+  const enabledSet = new Set(enabled);
+  const presetSet = new Set(def.models);
+  // 展示预设模型 + 用户自定义已启用模型
+  const candidates = [...new Set([...def.models, ...enabled])];
+  $('p-enabled-count').textContent = `${enabled.length} 个`;
+
+  $('p-enabled-chips').replaceChildren(...candidates.map((modelId) => {
+    const on = enabledSet.has(modelId);
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = `model-chip${on ? ' on' : ''}`;
+    chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+
+    const check = document.createElement('span');
+    check.className = 'chip-check';
+    if (on) check.append(icon('check', 11));
+
+    const label = document.createElement('span');
+    label.textContent = modelId;
+    chip.append(check, label);
+
+    if (supportsFast(def, modelId)) {
+      const zap = document.createElement('span');
+      zap.className = 'chip-zap';
+      zap.title = '支持 Fast 模式';
+      zap.append(icon('zap', 12));
+      chip.append(zap);
+    }
+
+    if (!presetSet.has(modelId)) {
+      const del = document.createElement('span');
+      del.className = 'chip-del';
+      del.title = '移除自定义模型';
+      del.append(icon('close', 11));
+      del.addEventListener('click', (event) => {
+        event.stopPropagation();
+        setEnabledList(selected, enabled.filter((m) => m !== modelId));
+      });
+      chip.append(del);
+    }
+
+    chip.addEventListener('click', () => toggleModelEnabled(selected, modelId));
+    return chip;
+  }));
+}
+
+function renderFetchedList() {
+  const fetched = fetchedModels[selected] ?? [];
+  const box = $('p-fetched-box');
+  box.hidden = !fetched.length;
+  if (!fetched.length) return;
+  const query = $('p-fetched-filter').value.trim().toLowerCase();
+  const enabledSet = new Set(currentEnabledList(selected));
+  const matched = query ? fetched.filter((id) => id.toLowerCase().includes(query)) : fetched;
+  const nodes = matched.slice(0, 200).map((modelId) => {
+    const label = document.createElement('label');
+    label.className = 'fetched-item';
+    label.title = modelId;
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = enabledSet.has(modelId);
+    cb.addEventListener('change', () => toggleModelEnabled(selected, modelId));
+    const text = document.createElement('span');
+    text.textContent = modelId;
+    label.append(cb, text);
+    return label;
+  });
+  if (matched.length > 200) {
+    const more = document.createElement('div');
+    more.className = 'help';
+    more.style.gridColumn = '1 / -1';
+    more.style.padding = '4px 8px';
+    more.textContent = `仅显示前 200 项（共匹配 ${matched.length} 个），请输入关键字缩小范围`;
+    nodes.push(more);
+  }
+  $('p-fetched-list').replaceChildren(...nodes);
 }
 
 // 思考预算和 Fast 的说明跟着当前填的模型变：有的档位、Fast 只对部分模型生效
 function renderReasoning() {
   const def = providerById(selected);
-  const cfg = { ...settings.providers[selected], ...pendingPatch.providers?.[selected] };
+  const cfg = currentProviderCfg(selected);
   const model = configuredModel(def, cfg);
   const select = $('p-reasoning');
-  // 换了服务就重建选项；同一个服务里用户正在操作下拉框时不去动它
   if (select.dataset.provider !== selected) {
     select.replaceChildren(...reasoningChoices(def).map((c) => new Option(c.label, c.id)));
     select.dataset.provider = selected;
@@ -159,7 +354,6 @@ function renderReasoning() {
   $('p-fast-help').textContent = def.fast ? fastNote(def, model) : '';
 }
 
-// switching 为 true 表示切换到了另一个服务：清掉上一个服务的测试结果和报错
 function renderEditor(switching = false) {
   const def = providerById(selected);
   const cfg = settings.providers[selected];
@@ -175,13 +369,15 @@ function renderEditor(switching = false) {
     new Option('自定义地址（代理 / 中转）', 'custom'),
   );
   endpoint.value = cfg.endpoint === 'custom' || def.endpoints.some((e) => e.id === cfg.endpoint) ? cfg.endpoint : def.endpoints[0].id;
-  $('p-custom-url').hidden = endpoint.value !== 'custom';
+  $('p-custom-url-wrap').hidden = endpoint.value !== 'custom';
   setValue('p-custom-url', cfg.customUrl);
   renderEndpointHelp();
 
   $('p-model').placeholder = `默认：${def.defaultModel}`;
   setValue('p-model', cfg.model);
+  renderEnabledModels();
   renderModelOptions();
+  renderFetchedList();
   renderReasoning();
 
   $('p-max-tokens').placeholder = def.defaultMaxTokens ? `默认 ${def.defaultMaxTokens}` : '默认不传';
@@ -194,6 +390,8 @@ function renderEditor(switching = false) {
   setValue('p-extra', cfg.extraBody ?? '');
 
   if (switching) {
+    $('p-add-model').value = '';
+    $('p-fetched-filter').value = '';
     $('p-extra-error').textContent = '';
     $('p-test-result').textContent = '';
     $('p-test-result').className = 'test-result';
@@ -204,7 +402,12 @@ $('p-key').addEventListener('input', (event) => {
   const apiKey = event.target.value.trim();
   const patch = providerPatch({ apiKey });
   // 默认服务还没配置的话，第一个填好 Key 的服务自动设为默认
-  if (apiKey && settings.activeProvider !== selected && !isConfigured(settings, settings.activeProvider)) patch.activeProvider = selected;
+  if (apiKey && settings.activeProvider !== selected && !isConfigured(settings, settings.activeProvider)) {
+    patch.activeProvider = selected;
+    patch.activeModel = '';
+    patch.activeReasoning = '';
+    patch.activeFast = null;
+  }
   queueSave(patch);
 });
 
@@ -214,7 +417,7 @@ $('p-key-toggle').addEventListener('click', () => {
 });
 
 $('p-endpoint').addEventListener('change', (event) => {
-  $('p-custom-url').hidden = event.target.value !== 'custom';
+  $('p-custom-url-wrap').hidden = event.target.value !== 'custom';
   queueSave(providerPatch({ endpoint: event.target.value }), 0);
   renderEndpointHelp();
   if (event.target.value === 'custom') $('p-custom-url').focus();
@@ -225,14 +428,53 @@ $('p-custom-url').addEventListener('input', (event) => {
   renderEndpointHelp();
 });
 
+function addCustomModel() {
+  const input = $('p-add-model');
+  const name = input.value.trim();
+  if (!name) {
+    input.focus();
+    return;
+  }
+  const list = currentEnabledList(selected);
+  if (!list.includes(name)) setEnabledList(selected, [...list, name]);
+  input.value = '';
+  renderModelOptions();
+}
+
+$('p-add-model-btn').addEventListener('click', addCustomModel);
+$('p-add-model').addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    addCustomModel();
+  }
+});
+$('p-enable-all').addEventListener('click', () => {
+  const def = providerById(selected);
+  setEnabledList(selected, [...new Set([...currentEnabledList(selected), ...def.models])]);
+});
+$('p-enable-default').addEventListener('click', () => {
+  const def = providerById(selected);
+  setEnabledList(selected, [configuredModel(def, currentProviderCfg(selected))]);
+});
+$('p-fetched-filter').addEventListener('input', renderFetchedList);
+
 $('p-model').addEventListener('input', (event) => {
-  queueSave(providerPatch({ model: event.target.value.trim() }));
+  const model = event.target.value.trim();
+  const patch = providerPatch({ model });
+  if (selected === settings.activeProvider) patch.activeModel = '';
+  queueSave(patch);
   renderReasoning();
 });
 
-$('p-reasoning').addEventListener('change', (event) => queueSave(providerPatch({ reasoning: event.target.value }), 0));
+$('p-reasoning').addEventListener('change', (event) => {
+  const patch = providerPatch({ reasoning: event.target.value });
+  if (selected === settings.activeProvider) patch.activeReasoning = '';
+  queueSave(patch, 0);
+});
 $('p-fast').addEventListener('change', (event) => {
-  queueSave(providerPatch({ fast: event.target.checked }), 0);
+  const patch = providerPatch({ fast: event.target.checked });
+  if (selected === settings.activeProvider) patch.activeFast = null;
+  queueSave(patch, 0);
   renderReasoning();
 });
 
@@ -263,20 +505,25 @@ $('p-extra-reset').addEventListener('click', () => {
   renderReasoning();
 });
 
-$('p-make-default').addEventListener('click', () => queueSave({ activeProvider: selected }, 0));
+$('p-make-default').addEventListener('click', () => {
+  queueSave({ activeProvider: selected, activeModel: '', activeReasoning: '', activeFast: null }, 0);
+});
 
 $('p-fetch-models').addEventListener('click', async () => {
   await flushSave();
   const button = $('p-fetch-models');
   const id = selected;
   button.disabled = true;
-  $('p-model-help').textContent = '正在获取…';
+  $('p-fetch-help').textContent = '正在从服务端获取模型列表…';
   try {
     fetchedModels[id] = await listModels(providerById(id), settings.providers[id]);
-    if (selected === id) renderModelOptions();
-    if (selected === id) $('p-model').focus();
+    if (selected === id) {
+      renderModelOptions();
+      renderFetchedList();
+      $('p-fetched-filter').focus();
+    }
   } catch (error) {
-    if (selected === id) $('p-model-help').textContent = `获取失败：${error.message}`;
+    if (selected === id) $('p-fetch-help').textContent = `获取失败：${error.message}`;
   } finally {
     button.disabled = false;
   }
@@ -310,32 +557,119 @@ $('p-test').addEventListener('click', async () => {
   }
 });
 
-// ---------- 翻译 ----------
+// ---------- 翻译与双语显示 ----------
 
 for (const id of ['target-lang', 'alt-lang']) {
   for (const lang of LANGUAGES) $(id).append(new Option(lang.label, lang.code));
 }
 
-function renderPageProvider() {
-  const active = providerById(settings.activeProvider);
-  $('page-provider').replaceChildren(
-    new Option(`跟随默认服务（${active.name}）`, ''),
-    ...PROVIDERS.map((p) => new Option(`${p.name}${isConfigured(settings, p.id) ? '' : '（未配置）'}`, p.id)),
+function encodeModelChoice(providerId, modelId) {
+  return `${providerId}::${modelId}`;
+}
+
+function decodeModelChoice(value) {
+  const idx = value.indexOf('::');
+  if (idx < 0) return null;
+  return { providerId: value.slice(0, idx), model: value.slice(idx + 2) };
+}
+
+function renderPageModelControls() {
+  const select = $('page-model-select');
+  const activeSel = resolveTaskSelection(settings, 'translate');
+  const pageSel = resolveTaskSelection(settings, 'page');
+  const catalog = getEnabledModelCatalog(settings);
+
+  const children = [
+    new Option(`跟随默认模型（${activeSel.providerName} · ${activeSel.displayModel}）`, ''),
+  ];
+  const hasDedicatedInList = !settings.pageProvider || catalog.items.some(
+    (m) => m.providerId === pageSel.providerId && m.id === pageSel.model,
   );
-  $('page-provider').value = settings.pageProvider;
+  if (!hasDedicatedInList) {
+    const grp = document.createElement('optgroup');
+    grp.label = `${pageSel.providerName}（当前专用）`;
+    grp.append(new Option(pageSel.model, encodeModelChoice(pageSel.providerId, pageSel.model)));
+    children.push(grp);
+  }
+  for (const g of catalog.groups) {
+    const grp = document.createElement('optgroup');
+    grp.label = g.configured ? g.providerName : `${g.providerName}（未配置）`;
+    for (const m of g.models) grp.append(new Option(m.id, encodeModelChoice(g.providerId, m.id)));
+    children.push(grp);
+  }
+
+  select.replaceChildren(...children);
+  select.value = settings.pageProvider ? encodeModelChoice(pageSel.providerId, pageSel.model) : '';
+
+  const showDedicatedParams = Boolean(settings.pageProvider);
+  $('page-fast-row').hidden = !showDedicatedParams || !pageSel.supportsFast;
+  if (showDedicatedParams && pageSel.supportsFast) {
+    $('page-fast').checked = pageSel.fast;
+    $('page-fast-help').textContent = pageSel.fastNote;
+  }
+
+  $('page-effort-row').hidden = !showDedicatedParams || !pageSel.supportsReasoning || !pageSel.reasoningLevels.length;
+  if (showDedicatedParams && pageSel.supportsReasoning && pageSel.reasoningLevels.length) {
+    const effortSelect = $('page-effort');
+    effortSelect.replaceChildren(...pageSel.reasoningLevels.map((lv) => new Option(lv.label, lv.id)));
+    effortSelect.value = pageSel.reasoning;
+  }
+}
+
+function renderBilingualStyle() {
+  const style = settings.bilingualStyle || 'dimmed';
+  for (const button of $('bilingual-style').children) button.classList.toggle('active', button.dataset.style === style);
+  $('bilingual-preview-tr').dataset.style = style;
 }
 
 function renderTranslation() {
   setValue('target-lang', settings.targetLang);
   setValue('alt-lang', settings.altLang);
-  renderPageProvider();
+  renderPageModelControls();
   for (const button of $('page-mode').children) button.classList.toggle('active', button.dataset.mode === settings.pageMode);
+  renderBilingualStyle();
   setValue('translate-style', settings.translateStyle);
 }
 
 $('target-lang').addEventListener('change', (event) => queueSave({ targetLang: event.target.value }, 0));
 $('alt-lang').addEventListener('change', (event) => queueSave({ altLang: event.target.value }, 0));
-$('page-provider').addEventListener('change', (event) => queueSave({ pageProvider: event.target.value }, 0));
+
+$('page-model-select').addEventListener('change', (event) => {
+  const val = event.target.value;
+  if (!val) {
+    queueSave({ pageProvider: '', pageModel: '', pageReasoning: '', pageFast: null }, 0);
+    return;
+  }
+  const parsed = decodeModelChoice(val);
+  if (!parsed) return;
+  const def = providerById(parsed.providerId);
+  const cfg = settings.providers[def.id];
+  const nextReasoning = supportsReasoning(def, parsed.model)
+    ? resolveReasoningForModel(def, parsed.model, resolveReasoning(def, cfg))
+    : '';
+  const nextFast = supportsFast(def, parsed.model)
+    ? defaultFastForModel(def, cfg, parsed.model)
+    : null;
+  queueSave({
+    pageProvider: parsed.providerId,
+    pageModel: parsed.model,
+    pageReasoning: nextReasoning,
+    pageFast: nextFast,
+  }, 0);
+});
+
+$('page-fast').addEventListener('change', (event) => {
+  const sel = resolveTaskSelection(settings, 'page');
+  const nextFast = event.target.checked;
+  const nextModel = fastModelVariant(sel.def, sel.model, nextFast);
+  queueSave({ pageProvider: sel.providerId, pageModel: nextModel, pageFast: nextFast }, 0);
+});
+
+$('page-effort').addEventListener('change', (event) => {
+  const sel = resolveTaskSelection(settings, 'page');
+  queueSave({ pageProvider: sel.providerId, pageModel: sel.model, pageReasoning: event.target.value }, 0);
+});
+
 $('translate-style').addEventListener('input', (event) => queueSave({ translateStyle: event.target.value }));
 $('page-mode').addEventListener('click', (event) => {
   const mode = event.target.closest('button')?.dataset.mode;
@@ -343,8 +677,15 @@ $('page-mode').addEventListener('click', (event) => {
   for (const button of $('page-mode').children) button.classList.toggle('active', button.dataset.mode === mode);
   queueSave({ pageMode: mode }, 0);
 });
+$('bilingual-style').addEventListener('click', (event) => {
+  const style = event.target.closest('button')?.dataset.style;
+  if (!style) return;
+  settings.bilingualStyle = style;
+  renderBilingualStyle();
+  queueSave({ bilingualStyle: style }, 0);
+});
 
-// ---------- 划词工具栏 ----------
+// ---------- 悬浮球与划词工具栏 ----------
 
 for (const id of TOOLBAR_ACTIONS) {
   const label = document.createElement('label');
@@ -367,21 +708,38 @@ function parseSites(text) {
   return [...new Set(hosts)];
 }
 
-function renderToolbar() {
+function renderInteractions() {
+  $('floating-ball-enabled').checked = settings.floatingBallEnabled !== false;
+  setValue('ball-disabled-sites', (settings.floatingBallDisabledSites ?? []).filter(Boolean).join('\n'));
   $('toolbar-enabled').checked = settings.toolbarEnabled;
   for (const box of $('toolbar-actions').querySelectorAll('input')) box.checked = settings.toolbarActions.includes(box.value);
-  setValue('disabled-sites', settings.disabledSites.join('\n'));
-  setValue('auto-sites', settings.autoTranslateSites.join('\n'));
+  setValue('disabled-sites', settings.disabledSites.filter(Boolean).join('\n'));
+  setValue('auto-sites', settings.autoTranslateSites.filter(Boolean).join('\n'));
 }
 
+// 保存域名列表时保留本地文件（file://，空字符串）的独立开关状态，避免编辑其他域名时误清
+function mergeSitesPreservingLocal(key, text) {
+  const sites = parseSites(text);
+  const hasLocal = (settings[key] ?? []).includes('');
+  return { display: sites.join('\n'), value: hasLocal ? [...sites, ''] : sites };
+}
+
+$('floating-ball-enabled').addEventListener('change', (event) => queueSave({ floatingBallEnabled: event.target.checked }, 0));
+$('ball-disabled-sites').addEventListener('change', (event) => {
+  const { display, value } = mergeSitesPreservingLocal('floatingBallDisabledSites', event.target.value);
+  queueSave({ floatingBallDisabledSites: value }, 0);
+  event.target.value = display;
+});
 $('toolbar-enabled').addEventListener('change', (event) => queueSave({ toolbarEnabled: event.target.checked }, 0));
 $('disabled-sites').addEventListener('change', (event) => {
-  queueSave({ disabledSites: parseSites(event.target.value) }, 0);
-  event.target.value = parseSites(event.target.value).join('\n');
+  const { display, value } = mergeSitesPreservingLocal('disabledSites', event.target.value);
+  queueSave({ disabledSites: value }, 0);
+  event.target.value = display;
 });
 $('auto-sites').addEventListener('change', (event) => {
-  queueSave({ autoTranslateSites: parseSites(event.target.value) }, 0);
-  event.target.value = parseSites(event.target.value).join('\n');
+  const { display, value } = mergeSitesPreservingLocal('autoTranslateSites', event.target.value);
+  queueSave({ autoTranslateSites: value }, 0);
+  event.target.value = display;
 });
 
 // ---------- 快捷键和关于 ----------
@@ -411,10 +769,11 @@ $('about').textContent = `OmniTranslate ${chrome.runtime.getManifest().version} 
 
 onSettingsChanged((next) => {
   settings = next;
+  renderEnabledSummary();
   renderProviderList();
   renderEditor();
   renderTranslation();
-  renderToolbar();
+  renderInteractions();
 });
 
 // 离开页面前把还没写入的修改存掉。visibilitychange 比 pagehide 早，关标签页时异步写入更有机会完成
@@ -425,8 +784,9 @@ window.addEventListener('pagehide', () => {
   if (saveTimer) flushSave();
 });
 
+renderEnabledSummary();
 renderProviderList();
 renderEditor(true);
 renderTranslation();
-renderToolbar();
+renderInteractions();
 renderShortcuts();

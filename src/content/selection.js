@@ -1,5 +1,5 @@
 // 划词工具栏和结果卡片：选中文字后弹出工具栏（翻译 / 润色 / 纠错 / 总结 / 解释 / 复制 / 侧边栏），
-// 点了之后在选区旁边打开卡片，流式显示结果，可以复制、替换原文（选区在输入框里时）或重试
+// 点了之后在选区旁边打开卡片，可在下拉菜单中切换启用模型、Fast 模式与思考强度（Effort），流式显示结果并支持复制、替换原文或重试
 (() => {
   const OT = globalThis.__omniTranslate;
   if (!OT || OT.selection) return;
@@ -22,9 +22,8 @@
   let card = null;
   let pointer = null;
 
-  // 可见区域的大小，不含滚动条（innerWidth 含滚动条，贴右边放的工具栏会被滚动条压住）
-  const viewWidth = () => document.documentElement.clientWidth || window.innerWidth;
-  const viewHeight = () => document.documentElement.clientHeight || window.innerHeight;
+  const viewWidth = () => OT.viewWidth();
+  const viewHeight = () => OT.viewHeight();
 
   // ---------- 读取选区 ----------
 
@@ -81,7 +80,7 @@
 
   function siteDisabled() {
     const s = OT.config?.settings;
-    return !s || !s.toolbarEnabled || s.disabledSites.includes(location.hostname);
+    return !s || !s.toolbarEnabled || s.disabledSites.includes(location.hostname.toLowerCase());
   }
 
   // ---------- 工具栏 ----------
@@ -97,6 +96,7 @@
     if (!actions.length) return;
     const { root } = OT.host();
     const el = OT.el('div', { class: 'ot toolbar', role: 'toolbar', 'aria-label': 'OmniTranslate' });
+    el.append(OT.el('span', { class: 'toolbar-logo', title: 'OmniTranslate' }, OT.icon('translate', 14)));
     let needSep = false;
     for (const id of actions) {
       const action = ACTIONS[id];
@@ -111,7 +111,7 @@
         title: action.label,
         'aria-label': action.label,
         onclick: (event) => onToolbarAction(id, info, event.currentTarget),
-      }, [OT.icon(action.icon, 15), action.iconOnly ? null : action.label]);
+      }, [OT.icon(action.icon, 14), action.iconOnly ? null : action.label]);
       el.append(button);
     }
     // 按下时阻止默认行为，点按钮不会让网页的选区或输入框失去焦点
@@ -122,8 +122,8 @@
     const box = el.getBoundingClientRect();
     const anchorX = pointer?.x ?? info.rect.right;
     let left = anchorX - box.width / 2;
-    let top = info.rect.top - box.height - 8;
-    if (top < 8) top = Math.min(info.rect.bottom + 8, viewHeight() - box.height - 8);
+    let top = info.rect.top - box.height - 10;
+    if (top < 8) top = Math.min(info.rect.bottom + 10, viewHeight() - box.height - 8);
     left = Math.max(8, Math.min(left, viewWidth() - box.width - 8));
     el.style.left = `${left}px`;
     el.style.top = `${Math.max(8, top)}px`;
@@ -133,14 +133,14 @@
     if (id === 'copy') {
       const ok = await OT.copyText(info.text);
       button.classList.add('done');
-      button.replaceChildren(OT.icon(ok ? 'check' : 'close', 15), ok ? '已复制' : '复制失败');
+      button.replaceChildren(OT.icon(ok ? 'check' : 'close', 14), ok ? '已复制' : '复制失败');
       setTimeout(hideToolbar, 700);
       return;
     }
     hideToolbar();
     if (id === 'sidepanel') {
       OT.send({ type: 'openSidePanel', text: info.text, task: 'translate' })
-        .catch(() => OT.toast('Chrome 没有允许从网页里打开侧边栏：文字已经放进去了，点浏览器工具栏上的扩展图标 → 打开侧边栏即可'));
+        .catch(() => OT.toast('Chrome 没有允许从网页里打开侧边栏：文字已经放进去了，点一下浏览器右上角扩展图标即可打开'));
       return;
     }
     openCard(id, info);
@@ -150,6 +150,7 @@
 
   function closeCard() {
     if (!card) return;
+    OT.closeMenu();
     card.handle?.cancel();
     card.el.remove();
     card = null;
@@ -157,20 +158,79 @@
 
   function placeCard(rect) {
     const el = card.el;
-    const width = Math.min(420, viewWidth() - 24);
+    const width = Math.min(452, viewWidth() - 24);
     const left = Math.max(12, Math.min((pointer?.x ?? rect.left) - 40, viewWidth() - width - 12));
     const below = viewHeight() - rect.bottom - 20;
     const above = rect.top - 20;
     el.style.left = `${left}px`;
-    if (below >= 260 || below >= above) {
-      el.style.top = `${Math.min(rect.bottom + 10, viewHeight() - 180)}px`;
+    if (below >= 280 || below >= above) {
+      el.style.top = `${Math.min(rect.bottom + 10, viewHeight() - 190)}px`;
       el.style.bottom = '';
-      el.style.maxHeight = `${Math.max(180, below)}px`;
+      el.style.maxHeight = `${Math.max(190, below)}px`;
     } else {
       el.style.top = '';
       el.style.bottom = `${viewHeight() - rect.top + 10}px`;
-      el.style.maxHeight = `${Math.max(180, above)}px`;
+      el.style.maxHeight = `${Math.max(190, above)}px`;
     }
+  }
+
+  function cloneSelection(sel) {
+    return sel ? {
+      providerId: sel.providerId,
+      providerName: sel.providerName,
+      model: sel.model,
+      displayModel: sel.displayModel,
+      reasoning: sel.reasoning,
+      fast: Boolean(sel.fast),
+      supportsFast: Boolean(sel.supportsFast),
+      fastVariantOn: sel.fastVariantOn ?? sel.model,
+      fastVariantOff: sel.fastVariantOff ?? sel.model,
+      fastNote: sel.fastNote ?? '',
+      supportsReasoning: Boolean(sel.supportsReasoning),
+      reasoningLevels: sel.reasoningLevels ?? [],
+      reasoningNote: sel.reasoningNote ?? '',
+    } : null;
+  }
+
+  function displayModelFor(sel) {
+    if (!sel) return '';
+    return sel.supportsFast ? (sel.fast ? (sel.fastVariantOn || sel.model) : (sel.fastVariantOff || sel.model)) : sel.model;
+  }
+
+  function syncCardControls() {
+    if (!card) return;
+    const sel = card.selection;
+    card.langTrigger.hidden = !OT.config?.tasks[card.task]?.usesLanguage;
+    card.langLabel.textContent = OT.languageLabel(card.targetLang);
+
+    const shownModel = displayModelFor(sel);
+    card.modelLabel.textContent = shownModel || '选择模型';
+    card.modelTrigger.title = sel ? `${sel.providerName} · ${shownModel}` : '选择翻译模型';
+
+    const hasFast = Boolean(sel?.supportsFast);
+    card.fastBtn.hidden = !hasFast;
+    card.fastBtn.classList.toggle('on', hasFast && Boolean(sel.fast));
+    card.fastBtn.setAttribute('aria-pressed', hasFast && sel.fast ? 'true' : 'false');
+    card.fastBtn.title = sel?.fastNote || '切换 Fast 模式';
+
+    const levels = sel?.supportsReasoning ? (sel.reasoningLevels ?? []) : [];
+    card.effortTrigger.hidden = !levels.length;
+    if (levels.length) {
+      const cur = levels.find((l) => l.id === sel.reasoning) ?? levels[0];
+      card.effortLabel.textContent = `Effort · ${cur.shortLabel || cur.label}`;
+      card.effortTrigger.title = sel.reasoningNote ? `思考强度：${cur.label}（${sel.reasoningNote}）` : `思考强度：${cur.label}`;
+    }
+  }
+
+  function persistActiveSelection() {
+    const sel = card?.selection;
+    if (!sel) return;
+    OT.updateSettings({
+      activeProvider: sel.providerId,
+      activeModel: sel.model,
+      activeReasoning: sel.supportsReasoning ? sel.reasoning : '',
+      activeFast: sel.supportsFast ? sel.fast : null,
+    }).catch(() => {});
   }
 
   function buildCard() {
@@ -186,53 +246,162 @@
       }));
     }
     const head = OT.el('div', { class: 'card-head' }, [
+      OT.el('span', { class: 'card-brand' }, OT.icon('translate', 13)),
       tabs,
       OT.el('button', { class: 'icon-btn', title: '设置', 'aria-label': '设置', onclick: () => OT.send({ type: 'openOptions' }).catch((e) => OT.toast(e.message)) }, OT.icon('settings', 15)),
       OT.el('button', { class: 'icon-btn', title: '关闭（Esc）', 'aria-label': '关闭', onclick: closeCard }, OT.icon('close', 15)),
     ]);
 
-    const langSelect = OT.el('select', { 'aria-label': '目标语言', onchange: (event) => {
-      card.targetLang = event.target.value;
-      OT.send({ type: 'saveSettings', patch: { targetLang: card.targetLang } }).catch(() => {});
-      run(card.task);
-    } });
-    for (const lang of OT.config.languages) langSelect.append(OT.el('option', { value: lang.code, text: lang.label }));
-    const langWrap = OT.el('label', { class: 'lang' }, ['译为 ', langSelect]);
-    const model = OT.el('span', { class: 'model' });
-    const meta = OT.el('div', { class: 'card-meta' }, [langWrap, model]);
+    // 控制栏：目标语言 + 已启用模型下拉 + Fast 模式切换 + Effort 下拉
+    const langLabel = OT.el('span', { class: 't-label' });
+    const langTrigger = OT.el('button', {
+      class: 'trigger',
+      title: '切换目标语言',
+      onclick: (event) => {
+        OT.openMenu(event.currentTarget, {
+          items: OT.config.languages.map((l) => ({ value: l.code, label: l.label, active: l.code === card.targetLang })),
+          minWidth: 150,
+          align: 'left',
+          onSelect: (item) => {
+            card.targetLang = item.value;
+            syncCardControls();
+            OT.updateSettings({ targetLang: card.targetLang }).catch(() => {});
+            run(card.task);
+          },
+        });
+      },
+    }, [langLabel, OT.el('span', { class: 't-chev' }, OT.icon('chevronDown', 12))]);
 
-    const source = OT.el('div', { class: 'card-source' });
+    const modelLabel = OT.el('span', { class: 't-label' });
+    const modelTrigger = OT.el('button', {
+      class: 'trigger model-trigger',
+      onclick: (event) => {
+        OT.openModelMenu(event.currentTarget, {
+          currentProviderId: card.selection?.providerId,
+          currentModel: card.selection?.model,
+          align: 'right',
+          onSelect: (providerId, modelId, info) => {
+            const desc = info ?? OT.findModelInfo(providerId, modelId);
+            card.selection = {
+              providerId,
+              providerName: desc?.providerName ?? providerId,
+              model: modelId,
+              displayModel: modelId,
+              reasoning: desc?.supportsReasoning ? desc.defaultReasoning : 'auto',
+              fast: desc?.supportsFast ? Boolean(desc.defaultFast) : false,
+              supportsFast: Boolean(desc?.supportsFast),
+              fastVariantOn: desc?.fastVariantOn ?? modelId,
+              fastVariantOff: desc?.fastVariantOff ?? modelId,
+              fastNote: desc?.fastNote ?? '',
+              supportsReasoning: Boolean(desc?.supportsReasoning),
+              reasoningLevels: desc?.reasoningLevels ?? [],
+              reasoningNote: desc?.reasoningNote ?? '',
+            };
+            syncCardControls();
+            persistActiveSelection();
+            run(card.task);
+          },
+        });
+      },
+    }, [
+      OT.el('span', { class: 't-icon' }, OT.icon('sparkles', 12)),
+      modelLabel,
+      OT.el('span', { class: 't-chev' }, OT.icon('chevronDown', 12)),
+    ]);
+
+    const fastBtn = OT.el('button', {
+      class: 'pill-toggle',
+      hidden: true,
+      onclick: () => {
+        if (!card.selection?.supportsFast) return;
+        const nextFast = !card.selection.fast;
+        card.selection.fast = nextFast;
+        card.selection.model = nextFast
+          ? (card.selection.fastVariantOn || card.selection.model)
+          : (card.selection.fastVariantOff || card.selection.model);
+        card.selection.displayModel = card.selection.model;
+        syncCardControls();
+        persistActiveSelection();
+        run(card.task);
+      },
+    }, [OT.icon('zap', 12), 'Fast']);
+
+    const effortLabel = OT.el('span', { class: 't-label' });
+    const effortTrigger = OT.el('button', {
+      class: 'trigger effort-trigger',
+      hidden: true,
+      onclick: (event) => {
+        const levels = card.selection?.reasoningLevels ?? [];
+        if (!levels.length) return;
+        OT.openMenu(event.currentTarget, {
+          items: levels.map((lv) => ({ value: lv.id, label: lv.label, active: lv.id === card.selection.reasoning })),
+          minWidth: 168,
+          align: 'right',
+          onSelect: (item) => {
+            card.selection.reasoning = item.value;
+            syncCardControls();
+            persistActiveSelection();
+            run(card.task);
+          },
+        });
+      },
+    }, [
+      OT.el('span', { class: 't-icon' }, OT.icon('sliders', 12)),
+      effortLabel,
+      OT.el('span', { class: 't-chev' }, OT.icon('chevronDown', 12)),
+    ]);
+
+    const controls = OT.el('div', { class: 'card-controls' }, [
+      langTrigger,
+      OT.el('span', { class: 'spacer' }),
+      modelTrigger,
+      fastBtn,
+      effortTrigger,
+    ]);
+
+    const source = OT.el('div', {
+      class: 'card-source',
+      title: '点击展开或收起原文',
+      onclick: () => source.classList.toggle('expanded'),
+    });
     const body = OT.el('div', { class: 'card-body', 'aria-live': 'polite' });
 
     const copyBtn = OT.el('button', { class: 'btn', onclick: async () => {
       if (!card.output) return;
       const ok = await OT.copyText(card.output);
       flash(copyBtn, ok ? '已复制' : '复制失败', 'copy', '复制');
-    } }, [OT.icon('copy', 15), '复制']);
+    } }, [OT.icon('copy', 14), '复制']);
     const replaceBtn = OT.el('button', { class: 'btn', title: '用结果替换选中的文字', onclick: () => {
       if (card.output && replaceSelection(card.info.editable, card.output)) closeCard();
       else OT.toast('原来选中的文字已经变了，没法替换，请复制后手动粘贴');
-    } }, [OT.icon('replace', 15), '替换原文']);
+    } }, [OT.icon('replace', 14), '替换原文']);
+    const sideBtn = OT.el('button', { class: 'btn', title: '在侧边栏中继续处理', onclick: () => {
+      OT.send({ type: 'openSidePanel', text: card.info.text, task: card.task })
+        .catch(() => OT.toast('文字已发送到侧边栏，点一下浏览器右上角扩展图标即可打开'));
+    } }, [OT.icon('sidepanel', 14), '侧边栏']);
     const retryBtn = OT.el('button', { class: 'btn', onclick: () => (card.running ? stop() : run(card.task)) });
     const status = OT.el('span', { class: 'status' });
-    const foot = OT.el('div', { class: 'card-foot' }, [copyBtn, replaceBtn, retryBtn, status]);
+    const foot = OT.el('div', { class: 'card-foot' }, [copyBtn, replaceBtn, sideBtn, retryBtn, status]);
 
-    el.append(head, meta, source, body, foot);
+    el.append(head, controls, source, body, foot);
     el.addEventListener('mousedown', (event) => {
-      // 点卡片里的按钮不让网页选区丢失；正文要能选中复制，所以正文和下拉框除外
-      if (!event.composedPath().some((n) => n === body || n === langSelect)) event.preventDefault();
+      // 点卡片里的按钮不让网页选区丢失；正文要能选中复制，所以正文除外
+      if (!event.composedPath().includes(body)) event.preventDefault();
     });
     enableDrag(head, el);
     OT.host().root.append(el);
-    return { el, tabs, langWrap, langSelect, model, source, body, copyBtn, replaceBtn, retryBtn, status };
+    return {
+      el, tabs, langTrigger, langLabel, modelTrigger, modelLabel, fastBtn, effortTrigger, effortLabel,
+      source, body, copyBtn, replaceBtn, retryBtn, status,
+    };
   }
 
   function flash(button, text, icon, restore) {
     button.classList.add('done');
-    button.replaceChildren(OT.icon('check', 15), text);
+    button.replaceChildren(OT.icon('check', 14), text);
     setTimeout(() => {
       button.classList.remove('done');
-      button.replaceChildren(OT.icon(icon, 15), restore);
+      button.replaceChildren(OT.icon(icon, 14), restore);
     }, 1200);
   }
 
@@ -240,6 +409,7 @@
   function enableDrag(handle, el) {
     handle.addEventListener('pointerdown', (event) => {
       if (event.button !== 0 || event.composedPath().some((n) => n instanceof HTMLButtonElement)) return;
+      OT.closeMenu();
       const box = el.getBoundingClientRect();
       const dx = event.clientX - box.left;
       const dy = event.clientY - box.top;
@@ -249,7 +419,7 @@
         el.style.left = `${Math.max(0, Math.min(e.clientX - dx, viewWidth() - 60))}px`;
         el.style.top = `${Math.max(0, Math.min(e.clientY - dy, viewHeight() - 40))}px`;
         el.style.bottom = '';
-        el.style.maxHeight = `${Math.max(180, viewHeight() - Math.max(0, e.clientY - dy) - 12)}px`;
+        el.style.maxHeight = `${Math.max(190, viewHeight() - Math.max(0, e.clientY - dy) - 12)}px`;
         if (card) card.pinned = true;
       };
       const up = () => {
@@ -277,18 +447,19 @@
       truncated: info.text.length > MAX_TEXT,
     };
     card.targetLang = OT.config.settings.targetLang;
-    card.langSelect.value = card.targetLang;
+    card.selection = cloneSelection(OT.config.activeSelection);
     if (!card.pinned) placeCard(info.rect);
     const preview = card.info.text.replace(/\s+/g, ' ').trim();
+    card.source.classList.remove('expanded');
     card.source.textContent = preview;
-    card.source.title = preview.slice(0, 500);
+    card.source.title = '点击展开或收起原文';
     run(task);
   }
 
   function setRunning(running) {
     // 流式输出时每段都会调这里；按钮只在状态变了时重建，不然正在点的「停止」会被换掉、点不中
     if (card.running !== running || !card.retryBtn.firstChild) {
-      card.retryBtn.replaceChildren(OT.icon(running ? 'stop' : 'retry', 15), running ? '停止' : '重试');
+      card.retryBtn.replaceChildren(OT.icon(running ? 'stop' : 'retry', 14), running ? '停止' : '重试');
     }
     card.running = running;
     card.body.classList.toggle('streaming', running && Boolean(card.output));
@@ -323,9 +494,7 @@
     card.output = '';
     card.format = OT.config.tasks[task]?.format ?? 'text';
     for (const tab of card.tabs.children) tab.classList.toggle('active', tab.dataset.task === task);
-    card.langWrap.hidden = !OT.config.tasks[task]?.usesLanguage;
-    const provider = OT.providerFor(task);
-    card.model.textContent = provider ? `${provider.name} · ${provider.model}` : '';
+    syncCardControls();
     card.replaceBtn.hidden = !card.info.editable || card.info.truncated;
     card.copyBtn.hidden = false;
     card.body.replaceChildren();
@@ -333,17 +502,30 @@
     card.status.textContent = '';
     setRunning(true);
 
+    const sel = card.selection;
+    const request = {
+      task,
+      text: card.info.text,
+      targetLang: card.targetLang,
+      ...(sel ? {
+        providerId: sel.providerId,
+        model: sel.model,
+        reasoning: sel.supportsReasoning ? sel.reasoning : undefined,
+        fast: sel.supportsFast ? sel.fast : undefined,
+      } : {}),
+    };
+
     // 每次执行换一个 token：切换任务或关掉卡片后，旧任务的回调都不再生效。
-    // 用 token 而不是 handle 比较，回调就不依赖 handle 已经赋好值（不管消息什么时候到）
     const token = {};
     card.token = token;
     const isCurrent = () => card?.token === token;
-    const handle = OT.runTask({ task, text: card.info.text, targetLang: card.targetLang }, {
+    const handle = OT.runTask(request, {
       onMeta: (meta) => {
         if (!isCurrent()) return;
         card.format = meta.format;
-        card.model.textContent = `${meta.providerName} · ${meta.model}`;
-        card.model.title = card.model.textContent;
+        const badge = `${meta.providerName} · ${meta.model}${meta.fast ? ' ⚡' : ''}`;
+        card.status.textContent = badge;
+        card.status.title = badge;
       },
       onUpdate: (text) => {
         if (!isCurrent()) return;
@@ -373,7 +555,7 @@
       box.append(OT.el('br'), OT.el('button', {
         class: 'btn primary',
         onclick: () => OT.send({ type: 'openOptions' }).catch((e) => OT.toast(e.message)),
-      }, [OT.icon('settings', 15), '打开设置']));
+      }, [OT.icon('settings', 14), '打开设置']));
     }
     card.body.replaceChildren(box);
     card.copyBtn.hidden = true;

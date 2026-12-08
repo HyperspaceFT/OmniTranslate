@@ -1,16 +1,36 @@
 /* 网页翻译插进页面的译文。由 manifest 注入，不受网页 CSP 限制 */
+/* 双语对照模式下默认淡化译文，与原文形成清晰的阅读层次；悬停时轻柔提亮方便细读 */
 omni-tr {
   font: inherit;
   color: inherit;
   text-decoration: inherit;
+  opacity: 0.66;
+  transition: opacity 0.16s ease;
+}
+omni-tr:hover {
+  opacity: 0.94;
+}
+omni-tr[data-style="accent"].omni-block {
+  padding-left: 0.65em !important;
+  border-left: 2px solid color-mix(in srgb, currentColor 32%, transparent) !important;
+  opacity: 0.72;
+}
+omni-tr[data-style="accent"].omni-block:hover {
+  opacity: 0.94;
+}
+omni-tr[data-style="normal"] {
+  opacity: 1;
 }
 omni-tr.omni-block {
   display: block !important;
-  margin: 0.3em 0 0 !important;
+  margin: 0.36em 0 0.1em !important;
 }
 omni-tr.omni-inline {
   display: inline !important;
   margin: 0 0 0 0.4em !important;
+}
+omni-tr.omni-loading {
+  opacity: 1 !important;
 }
 omni-tr.omni-loading::after {
   content: "···";
@@ -22,6 +42,7 @@ omni-tr.omni-loading::after {
   50% { opacity: 0.12; }
 }
 omni-tr.omni-error {
+  opacity: 1 !important;
   color: #d14343 !important;
   font-size: 0.85em !important;
   cursor: pointer;
@@ -49,6 +70,9 @@ omni-tr.omni-error {
 .omni-only > omni-tr {
   display: inline !important;
   margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  opacity: 1 !important;
   font-size: var(--omni-fs, 16px) !important;
   line-height: var(--omni-lh, normal) !important;
 }

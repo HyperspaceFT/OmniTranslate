@@ -29,7 +29,9 @@
     active: false,
     gen: 0,
     mode: 'bilingual',
+    bilingualStyle: 'dimmed',
     targetLang: null,
+    cacheKey: '',
     byContainer: new Map(), // 块元素 → 段列表
     processed: new WeakSet(),
     queue: [],
@@ -50,6 +52,17 @@
     pillShape: '',
     pillCollapsed: false,
   };
+
+  function cacheSignature(config) {
+    const sel = config?.pageSelection;
+    return [config?.settings?.targetLang ?? '', sel?.providerId ?? '', sel?.model ?? '', sel?.reasoning ?? '', sel?.fast ? '1' : '0'].join('|');
+  }
+
+  function isFloatingBallShown() {
+    const s = OT.config?.settings;
+    if (!s || s.floatingBallEnabled === false) return false;
+    return !(s.floatingBallDisabledSites ?? []).includes(location.hostname.toLowerCase());
+  }
 
   // ---------- 拆分段落 ----------
 
@@ -381,6 +394,7 @@
     const el = document.createElement('omni-tr');
     el.setAttribute('lang', state.targetLang);
     el.setAttribute('translate', 'no');
+    el.dataset.style = state.bilingualStyle;
     const block = seg.text.length >= 40 || (PARAGRAPH_TAGS.has(tagOf(seg.container)) && seg.text.length >= 8);
     el.className = block ? 'omni-block' : 'omni-inline';
     const last = seg.nodes.findLast((node) => node.parentNode === seg.container);
@@ -483,6 +497,19 @@
     updatePill();
   }
 
+  function setBilingualStyle(style) {
+    state.bilingualStyle = style || 'dimmed';
+    for (const segs of state.byContainer.values()) {
+      for (const seg of segs) {
+        if (seg.el) seg.el.dataset.style = state.bilingualStyle;
+      }
+    }
+  }
+
+  function retryFailed() {
+    for (const segs of state.byContainer.values()) segs.filter((s) => s.status === 'error').forEach(retry);
+  }
+
   // ---------- 动态内容 ----------
 
   function onMutations(records) {
@@ -534,6 +561,8 @@
 
   async function start() {
     await OT.ready;
+    // 启动前刷新一次配置，避免 Popup / 设置页刚改动完（300ms 广播防抖内）立刻点翻译时读到旧配置
+    await OT.loadConfig();
     if (!OT.config) throw new Error('设置还没加载好，请稍后再试');
     if (!document.body) throw new Error('这个页面没有可翻译的内容');
     stop();
@@ -541,8 +570,11 @@
     state.active = true;
     state.gen += 1;
     state.mode = settings.pageMode;
-    // 缓存按原文存，换了目标语言就作废
-    if (state.targetLang !== settings.targetLang) state.cache.clear();
+    state.bilingualStyle = settings.bilingualStyle || 'dimmed';
+    // 缓存按语言 + 模型 + Fast + Effort 区分，任一变化都作废旧缓存
+    const sig = cacheSignature(OT.config);
+    if (state.cacheKey !== sig) state.cache.clear();
+    state.cacheKey = sig;
     state.targetLang = settings.targetLang;
     state.fatal = null;
     state.pillCollapsed = false;
@@ -601,6 +633,12 @@
     return pageState();
   }
 
+  async function retranslate() {
+    state.cache.clear();
+    await start();
+    return pageState();
+  }
+
   function pageState() {
     return {
       active: state.active,
@@ -610,6 +648,9 @@
       failed: state.failed,
       busy: state.inflight.size > 0 || state.queue.length > 0,
       error: state.fatal?.message ?? null,
+      fatalCode: state.fatal?.code ?? null,
+      settingsNeeded: Boolean(state.fatal && SETTINGS_CODES.has(state.fatal.code)),
+      cacheKey: state.cacheKey,
     };
   }
 
@@ -660,7 +701,7 @@
         onclick: () => {
           const mode = state.mode === 'bilingual' ? 'translation' : 'bilingual';
           setMode(mode);
-          OT.send({ type: 'saveSettings', patch: { pageMode: mode } }).catch(() => {});
+          OT.updateSettings({ pageMode: mode }).catch(() => {});
         },
       }, state.mode === 'bilingual' ? '仅译文' : '双语对照'),
       OT.el('button', { class: 'btn', onclick: stop }, '显示原文'),
@@ -680,7 +721,9 @@
   }
 
   function updatePill() {
-    if (!state.active) {
+    OT.emitPageState(pageState());
+    // 开启边缘悬浮球时由悬浮球承载进度与控制，避免右下角出现重复浮窗
+    if (!state.active || isFloatingBallShown()) {
       state.pill?.remove();
       state.pill = null;
       state.pillShape = '';
@@ -713,25 +756,36 @@
   // ---------- 消息和设置 ----------
 
   OT.onDispose(stop);
+  OT.pageApi = { start, stop, toggle, retranslate, retryFailed, setMode, getState: pageState };
 
   OT.handlers.togglePage = () => toggle();
   OT.handlers.getPageState = () => pageState();
 
-  // 设置变了：换了目标语言就按新语言重翻；改了显示方式就切换；
+  // 设置变了：换了目标语言就按新语言重翻；改了显示方式或双语样式就切换；
   // 之前因为 Key、模型、接口地址等配置问题停下来的，设置一改就重新开始
   OT.onConfig((config) => {
-    if (!state.active) return;
     const settings = config.settings;
+    if (settings.bilingualStyle && settings.bilingualStyle !== state.bilingualStyle) {
+      setBilingualStyle(settings.bilingualStyle);
+    }
+    if (!state.active) return;
     if (settings.targetLang !== state.targetLang) {
       start().catch(() => {});
       return;
     }
+    // 模型 / Fast / Effort 变化时清掉旧缓存，保证继续滚动翻译的新段落不会命中旧模型的缓存；
+    // 不覆盖 state.cacheKey，让悬浮球面板仍可检测到配置变化并提示「用新设置重译」
+    if (cacheSignature(config) !== state.cacheKey) state.cache.clear();
     if (settings.pageMode !== state.mode) setMode(settings.pageMode);
-    if (state.fatal && SETTINGS_CODES.has(state.fatal.code) && OT.providerFor('page')?.configured) start().catch(() => {});
+    if (state.fatal && SETTINGS_CODES.has(state.fatal.code) && OT.providerFor('page')?.configured) {
+      start().catch(() => {});
+      return;
+    }
+    updatePill();
   });
 
   // 「总是翻译此网站」
   OT.ready.then((config) => {
-    if (config?.settings.autoTranslateSites.includes(location.hostname) && !state.active) start().catch(() => {});
+    if (config?.settings.autoTranslateSites.includes(location.hostname.toLowerCase()) && !state.active) start().catch(() => {});
   });
 })();

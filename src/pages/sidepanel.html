@@ -13,28 +13,102 @@
 <body>
   <header class="top">
     <div class="brand"><img src="../../icons/icon-32.png" alt="">OmniTranslate</div>
-    <select id="provider" aria-label="模型服务" title="模型服务"></select>
+    <select id="model-select" aria-label="翻译模型" title="选择翻译模型"></select>
     <button class="icon-btn" id="open-options" title="设置" aria-label="设置" data-icon="settings"></button>
   </header>
 
   <main>
-    <div class="segmented tasks" id="tasks" role="tablist" aria-label="任务"></div>
-
-    <section class="card input-card">
-      <textarea id="input" rows="7" placeholder="输入或粘贴文字，Ctrl+Enter 执行" spellcheck="false"></textarea>
-      <div class="bar">
-        <span class="count muted" id="count"></span>
-        <button class="icon-btn" id="clear" title="清空" aria-label="清空" data-icon="trash"></button>
-        <span class="spacer"></span>
-        <label class="lang" id="lang-wrap">译为 <select id="target-lang"></select></label>
-        <button class="btn primary" id="run"><span id="run-label">翻译</span></button>
-      </div>
-    </section>
-
     <div class="banner" id="no-key" hidden>
       <span id="no-key-text"></span>
       <button class="btn small primary" id="setup">去设置</button>
     </div>
+
+    <section class="card page-card" id="page-card">
+      <div class="page-head">
+        <button type="button" class="btn primary page-toggle" id="toggle-page">
+          <span data-icon="globe"></span><span id="toggle-label">翻译此页面</span><kbd id="toggle-key">Alt+A</kbd>
+        </button>
+        <button type="button" class="icon-btn page-more" id="page-more" title="展开网页翻译与本站设置" aria-label="展开网页翻译与本站设置" aria-expanded="false" aria-controls="page-drawer" data-icon="chevronDown"></button>
+      </div>
+      <div class="page-quick">
+        <div class="segmented page-mode" id="page-mode" role="group" aria-label="网页翻译显示方式">
+          <button type="button" data-mode="bilingual">双语对照</button>
+          <button type="button" data-mode="translation">仅译文</button>
+        </div>
+        <span class="page-site muted" id="page-site-pill" hidden></span>
+      </div>
+      <p class="page-status" id="page-status" hidden></p>
+
+      <div class="page-drawer" id="page-drawer" hidden>
+        <div class="page-section">
+          <div class="row">
+            <label class="row-label" for="page-target-lang">目标语言</label>
+            <select id="page-target-lang"></select>
+          </div>
+          <div class="row">
+            <label class="row-label" for="page-model-select">
+              <span>网页模型</span>
+              <span class="scope-tag" id="page-model-scope" hidden>网页专用</span>
+            </label>
+            <select id="page-model-select"></select>
+          </div>
+          <div class="row" id="page-fast-row" hidden>
+            <label class="row-label fast-label" for="page-fast-toggle"><span data-icon="zap"></span>Fast 模式</label>
+            <span class="switch fast"><input type="checkbox" id="page-fast-toggle"><span></span></span>
+          </div>
+          <div class="row" id="page-effort-row" hidden>
+            <label class="row-label" for="page-effort-select">思考强度</label>
+            <select id="page-effort-select"></select>
+          </div>
+        </div>
+
+        <div class="page-section site-section" id="site-card" hidden>
+          <div class="site-head">
+            <span data-icon="globe"></span>
+            <b id="site-name"></b>
+          </div>
+          <div class="row">
+            <label class="row-label" for="site-ball">显示边缘悬浮球</label>
+            <span class="switch"><input type="checkbox" id="site-ball"><span></span></span>
+          </div>
+          <div class="row">
+            <label class="row-label" for="site-toolbar">显示划词工具栏</label>
+            <span class="switch"><input type="checkbox" id="site-toolbar"><span></span></span>
+          </div>
+          <div class="row">
+            <label class="row-label" for="site-auto">总是翻译此网站</label>
+            <span class="switch"><input type="checkbox" id="site-auto"><span></span></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="segmented tasks" id="tasks" role="tablist" aria-label="任务"></div>
+
+    <section class="card input-card">
+      <textarea id="input" rows="7" placeholder="输入或粘贴文字，Ctrl+Enter 执行" spellcheck="false"></textarea>
+
+      <div class="param-bar">
+        <label class="param-item" id="lang-wrap">
+          <span class="muted">译为</span>
+          <select id="target-lang" aria-label="目标语言"></select>
+        </label>
+        <button type="button" class="pill-toggle" id="fast-toggle" hidden>
+          <span data-icon="zap"></span>Fast
+        </button>
+        <label class="param-item" id="effort-wrap" hidden>
+          <span class="muted">Effort</span>
+          <select id="effort-select" aria-label="思考强度"></select>
+        </label>
+      </div>
+
+      <div class="bar">
+        <span class="count muted" id="count"></span>
+        <button class="icon-btn" id="clear" title="清空" aria-label="清空" data-icon="trash"></button>
+        <span class="spacer"></span>
+        <button class="btn primary" id="run"><span id="run-label">翻译</span></button>
+      </div>
+    </section>
 
     <section class="card output-card" id="output-card" hidden>
       <div class="output" id="output" aria-live="polite"></div>

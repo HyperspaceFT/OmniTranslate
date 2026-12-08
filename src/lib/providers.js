@@ -17,6 +17,9 @@
 const LEVEL_LABELS = {
   off: '关闭', low: '低', medium: '中', high: '高', xhigh: '很高', max: '最高', auto: '不指定（由服务端决定）',
 };
+export const LEVEL_SHORT_LABELS = {
+  off: '关', low: '低', medium: '中', high: '高', xhigh: '很高', max: '最高', auto: '自动',
+};
 
 // Claude：这几个模型的思考关不掉，「关闭」只能退成最低的 effort
 const CLAUDE_ALWAYS_THINKS = /^claude-(opus-5-5|fable|mythos)/;
@@ -44,6 +47,7 @@ export const PROVIDERS = [
     reasoning: {
       levels: ['off', 'low', 'medium', 'high', 'xhigh', 'max'],
       default: 'off',
+      levelsFor: (model) => (OPENAI_NO_NONE.test(model) ? ['low', 'medium', 'high', 'xhigh', 'max'] : ['off', 'low', 'medium', 'high', 'xhigh', 'max']),
       note: '「关闭」最快。GPT-6 Astra、GPT-6.1 Sol 和 GPT-6.2 系列不能关闭思考，选「关闭」时按「低」发送',
       body: (level, model) => ({
         reasoning_effort: level !== 'off' ? level : OPENAI_NO_NONE.test(model) ? 'low' : 'none',
@@ -51,6 +55,7 @@ export const PROVIDERS = [
       fields: ['reasoning_effort'],
     },
     fast: {
+      supports: (model) => OPENAI_FAST.test(model),
       note: (model) => (OPENAI_FAST.test(model)
         ? '使用 Fast 服务等级（service_tier: fast），速度最高约 2.5 倍，价格是标准的 2 倍'
         : `官方只列了 GPT-6.1 Terra、GPT-6 Luna 的 Fast 价格，当前模型 ${model} 开了也不生效`),
@@ -72,6 +77,7 @@ export const PROVIDERS = [
     reasoning: {
       levels: ['off', 'low', 'medium', 'high', 'xhigh', 'max'],
       default: 'off',
+      levelsFor: (model) => (CLAUDE_ALWAYS_THINKS.test(model) ? ['low', 'medium', 'high', 'xhigh', 'max'] : ['off', 'low', 'medium', 'high', 'xhigh', 'max']),
       note: (model) => (CLAUDE_ALWAYS_THINKS.test(model)
         ? `${model} 不能关闭思考，选「关闭」时按「低」发送`
         : '「关闭」最快，其余档位用 effort 控制思考深度'),
@@ -85,6 +91,7 @@ export const PROVIDERS = [
       fields: ['thinking', 'output_config.effort'],
     },
     fast: {
+      supports: (model) => CLAUDE_FAST.test(model),
       note: (model) => (CLAUDE_FAST.test(model)
         ? '使用 speed: fast，输出速度最高约 2.5 倍，价格是标准的 2 倍'
         : `只有 Claude Opus 5.5、Fable 5.2、Mythos 5.2 支持，当前模型 ${model} 开了也不生效`),
@@ -107,6 +114,7 @@ export const PROVIDERS = [
     reasoning: {
       levels: ['low', 'medium', 'high', 'xhigh'],
       default: 'low',
+      levelsFor: (model) => (GEMINI_XHIGH.test(model) ? ['low', 'medium', 'high', 'xhigh'] : ['low', 'medium', 'high']),
       note: 'Gemini 3、4 的思考关不掉，「低」最快。「很高」只有 Gemini 4 Hydrogen、Neon 支持，其他模型按「高」发送',
       body: (level, model) => ({ reasoning_effort: level === 'xhigh' && !GEMINI_XHIGH.test(model) ? 'high' : level }),
       // reasoning_effort 和 thinking_config 不能一起发
@@ -128,6 +136,7 @@ export const PROVIDERS = [
     reasoning: {
       levels: ['low', 'medium', 'high', 'xhigh'],
       default: 'low',
+      supports: (model) => GROK_EFFORT.test(model),
       note: (model) => (GROK_EFFORT.test(model)
         ? '「低」最快（Grok 4.7 的思考关不掉，不传时是「高」）'
         : `${model} 不发思考强度参数，这项设置不生效`),
@@ -209,6 +218,7 @@ export const PROVIDERS = [
     },
     // 高速版是单独的模型名：智能相同，速度约 2～3 倍，价格 2 倍。开关决定 K3.1 Pro 用哪个版本
     fast: {
+      supports: (model) => KIMI_PRO.test(model),
       // 没动过开关时跟着填的模型走：默认模型就是高速版，所以默认开着；明确填了 kimi-k3.1-pro 的保持普通版
       default: (model) => model === 'kimi-k3.1-pro-highspeed',
       note: (model) => (KIMI_PRO.test(model)
@@ -292,7 +302,81 @@ export function reasoningChoices(def) {
   return [...def.reasoning.levels, 'auto'].map((id) => ({
     id,
     label: id === def.reasoning.default ? `${LEVEL_LABELS[id]}（默认）` : LEVEL_LABELS[id],
+    shortLabel: LEVEL_SHORT_LABELS[id] ?? id,
   }));
+}
+
+export function supportsFast(def, model) {
+  if (!def?.fast) return false;
+  const target = (model ?? '').trim() || def.defaultModel;
+  return def.fast.supports ? def.fast.supports(target) : true;
+}
+
+export function supportsReasoning(def, model) {
+  if (!def?.reasoning) return false;
+  const target = (model ?? '').trim() || def.defaultModel;
+  return def.reasoning.supports ? def.reasoning.supports(target) : true;
+}
+
+// 针对具体模型的有效思考档位（去掉该模型不支持的档位，例如关不掉思考的去掉 off）
+export function reasoningLevelsForModel(def, model) {
+  if (!supportsReasoning(def, model)) return [];
+  const target = (model ?? '').trim() || def.defaultModel;
+  return def.reasoning.levelsFor ? def.reasoning.levelsFor(target) : [...def.reasoning.levels];
+}
+
+export function resolveReasoningForModel(def, model, level) {
+  const levels = reasoningLevelsForModel(def, model);
+  if (!levels.length) return 'auto';
+  if (level === 'auto' || levels.includes(level)) return level;
+  if (level === 'off' && !levels.includes('off') && levels.includes('low')) return 'low';
+  if (level === 'xhigh' && !levels.includes('xhigh') && levels.includes('high')) return 'high';
+  return levels.includes(def.reasoning.default) ? def.reasoning.default : levels[0];
+}
+
+export function reasoningChoicesForModel(def, model) {
+  const levels = reasoningLevelsForModel(def, model);
+  if (!levels.length) return [];
+  const defaultLevel = resolveReasoningForModel(def, model, def.reasoning.default);
+  return [...levels, 'auto'].map((id) => ({
+    id,
+    label: id === defaultLevel ? `${LEVEL_LABELS[id]}（默认）` : LEVEL_LABELS[id],
+    shortLabel: LEVEL_SHORT_LABELS[id] ?? id,
+  }));
+}
+
+// 切换下拉模型时的默认 Fast 状态：对按模型名区分高速版的服务（如 Kimi），按所选模型名本身判断
+export function defaultFastForModel(def, cfg, model) {
+  if (!supportsFast(def, model)) return false;
+  const target = (model ?? '').trim() || configuredModel(def, cfg);
+  if (def.fast?.model && typeof def.fast.default === 'function') return Boolean(def.fast.default(target));
+  return resolveFast(def, { ...cfg, model: target });
+}
+
+// 按开关返回对应的模型名（仅对用模型名区分高速版的服务生效，如 Kimi）
+export function fastModelVariant(def, model, on) {
+  const target = (model ?? '').trim() || def.defaultModel;
+  return def.fast?.model ? def.fast.model(target, Boolean(on)) : target;
+}
+
+export function modelDescriptor(def, cfg, modelName) {
+  const model = (modelName ?? '').trim() || configuredModel(def, cfg);
+  const fastCapable = supportsFast(def, model);
+  const reasoningCapable = supportsReasoning(def, model);
+  return {
+    id: model,
+    providerId: def.id,
+    providerName: def.name,
+    supportsFast: fastCapable,
+    defaultFast: defaultFastForModel(def, cfg, model),
+    fastVariantOn: fastCapable ? fastModelVariant(def, model, true) : model,
+    fastVariantOff: fastCapable ? fastModelVariant(def, model, false) : model,
+    fastNote: fastCapable ? fastNote(def, model) : '',
+    supportsReasoning: reasoningCapable,
+    reasoningLevels: reasoningChoicesForModel(def, model),
+    defaultReasoning: resolveReasoningForModel(def, model, resolveReasoning(def, cfg)),
+    reasoningNote: reasoningNote(def, model),
+  };
 }
 
 const noteOf = (note, model) => (typeof note === 'function' ? note(model) : note ?? '');
