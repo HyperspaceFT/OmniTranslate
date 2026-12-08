@@ -15,7 +15,7 @@
       <div class="brand">
         <img src="../../icons/icon-32.png" alt="">
         <span>OmniTranslate</span>
-        <span class="top-tag">设置中心</span>
+        <span class="top-tag">设置</span>
       </div>
       <span class="saved muted" id="saved" aria-live="polite"></span>
     </div>
@@ -23,10 +23,10 @@
 
   <div class="layout">
     <aside class="sidenav" aria-label="设置分区">
-      <a class="nav-item active" href="#providers-section" data-section="providers-section"><span data-icon="sparkles"></span>模型服务与启用模型</a>
-      <a class="nav-item" href="#translation-section" data-section="translation-section"><span data-icon="globe"></span>翻译与双语显示</a>
-      <a class="nav-item" href="#interactions-section" data-section="interactions-section"><span data-icon="dock"></span>悬浮球与划词</a>
-      <a class="nav-item" href="#shortcuts-section" data-section="shortcuts-section"><span data-icon="sliders"></span>快捷键</a>
+      <a class="nav-item active" href="#providers-section" data-section="providers-section">模型服务与启用模型</a>
+      <a class="nav-item" href="#translation-section" data-section="translation-section">翻译与双语显示</a>
+      <a class="nav-item" href="#interactions-section" data-section="interactions-section">悬浮球与划词</a>
+      <a class="nav-item" href="#shortcuts-section" data-section="shortcuts-section">快捷键</a>
     </aside>
 
     <main>
@@ -40,10 +40,10 @@
 
         <div class="card summary-card">
           <div class="summary-head">
-            <span class="summary-title"><span data-icon="sparkles"></span>已启用的快捷模型</span>
+            <span class="summary-title">已启用的模型</span>
             <span class="summary-count" id="enabled-total">0 个</span>
           </div>
-          <p class="help summary-desc">下列模型会出现在页面边缘悬浮球、划词翻译下拉菜单与侧边栏中，方便按场景随时切换（仅展示已填写 API Key 的服务）。</p>
+          <p class="help summary-desc">这些模型会出现在悬浮球、划词卡片和侧边栏的模型菜单里。只列出已填写 API Key 的服务。</p>
           <div class="summary-chips" id="enabled-summary"></div>
         </div>
 
@@ -82,7 +82,7 @@
             <!-- 启用的模型选择区 -->
             <div class="enabled-box">
               <div class="enabled-box-head">
-                <span class="label">启用的模型（快捷切换列表）</span>
+                <span class="label">启用的模型</span>
                 <span class="badge subtle" id="p-enabled-count">0 个</span>
                 <span class="spacer"></span>
                 <button class="link" id="p-enable-all" type="button">全选预设</button>
@@ -114,7 +114,7 @@
               </div>
 
               <div class="field">
-                <label class="label" for="p-reasoning">默认思考预算（Effort）</label>
+                <label class="label" for="p-reasoning">默认思考预算</label>
                 <select id="p-reasoning"></select>
                 <span class="help" id="p-reasoning-help"></span>
               </div>
@@ -156,7 +156,6 @@
         <div class="section-head">
           <div>
             <h2>翻译与双语显示</h2>
-            <p class="hint">设置默认目标语言、网页全文翻译所使用的模型，以及双语模式下译文的视觉柔和度。</p>
           </div>
         </div>
         <div class="card form">
@@ -183,7 +182,7 @@
             <span class="switch fast"><input type="checkbox" id="page-fast"><span></span></span>
           </div>
           <div class="row" id="page-effort-row" hidden>
-            <label for="page-effort">网页翻译思考强度（Effort）</label>
+            <label for="page-effort">网页翻译思考预算</label>
             <select id="page-effort"></select>
           </div>
           <div class="row">
@@ -197,7 +196,7 @@
             <div class="row-inline">
               <div>
                 <span>双语模式译文显示效果</span>
-                <div class="help">默认让译文比原文更淡，快速区分主次内容，鼠标悬停译文时会柔亮清晰</div>
+                <div class="help">译文默认比原文淡一些，鼠标移到译文上会变清楚</div>
               </div>
               <div class="segmented" id="bilingual-style">
                 <button type="button" data-style="dimmed">淡化译文</button>
@@ -221,7 +220,6 @@
         <div class="section-head">
           <div>
             <h2>悬浮球与划词</h2>
-            <p class="hint">自定义页面边缘悬浮球与划词工具栏的显示和按网站排除规则。</p>
           </div>
         </div>
         <div class="card form">

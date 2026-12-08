@@ -1,4 +1,4 @@
-/* 弹出页、侧边栏、设置页共用的样式（参考 Sider AI 现代层次与主题色，跟随系统浅色 / 深色） */
+/* 侧边栏、设置页共用的样式（层次参考 Sider AI；强调色只用一个纯色，取自扩展图标。跟随系统浅色 / 深色） */
 :root {
   color-scheme: light dark;
   --bg: #ffffff;
@@ -8,11 +8,9 @@
   --muted: #667085;
   --border: rgba(15, 23, 42, 0.09);
   --border-strong: rgba(15, 23, 42, 0.16);
-  --hover: rgba(99, 102, 241, 0.07);
-  --accent: #6366f1;
-  --accent-2: #8b5cf6;
-  --accent-grad: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
-  --accent-soft: rgba(99, 102, 241, 0.11);
+  --hover: rgba(15, 23, 42, 0.06);
+  --accent: #4f5bd5;
+  --accent-soft: rgba(79, 91, 213, 0.12);
   --accent-fg: #ffffff;
   --fast: #d97706;
   --fast-soft: rgba(245, 158, 11, 0.14);
@@ -36,12 +34,10 @@
     --muted: #949cb2;
     --border: rgba(255, 255, 255, 0.09);
     --border-strong: rgba(255, 255, 255, 0.16);
-    --hover: rgba(129, 140, 248, 0.12);
-    --accent: #818cf8;
-    --accent-2: #a78bfa;
-    --accent-grad: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
-    --accent-soft: rgba(129, 140, 248, 0.16);
-    --accent-fg: #ffffff;
+    --hover: rgba(255, 255, 255, 0.08);
+    --accent: #8b95f7;
+    --accent-soft: rgba(139, 149, 247, 0.16);
+    --accent-fg: #14161b;
     --fast: #fbbf24;
     --fast-soft: rgba(251, 191, 36, 0.16);
     --danger: #f87171;
@@ -98,17 +94,15 @@ button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-
 .btn:not(:disabled):hover { background: var(--hover); border-color: var(--border-strong); }
 .btn:not(:disabled):active { transform: scale(0.985); }
 .btn.primary {
-  background: var(--accent-grad);
+  background: var(--accent);
   border-color: transparent;
   color: var(--accent-fg);
   font-weight: 600;
-  box-shadow: 0 3px 12px rgba(99, 102, 241, 0.28);
 }
 .btn.primary:not(:disabled):hover {
-  background: var(--accent-grad);
+  background: var(--accent);
   border-color: transparent;
-  filter: brightness(1.06);
-  box-shadow: 0 5px 16px rgba(99, 102, 241, 0.36);
+  filter: brightness(1.08);
 }
 .btn.ghost { border-color: transparent; background: none; }
 .btn.ghost:not(:disabled):hover { border-color: transparent; background: var(--hover); }
@@ -192,8 +186,8 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 0.78; 
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
   transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-.switch input:checked + span { background: var(--accent-grad); border-color: transparent; }
-.switch.fast input:checked + span { background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%); }
+.switch input:checked + span { background: var(--accent); border-color: transparent; }
+.switch.fast input:checked + span { background: var(--fast); }
 .switch input:checked + span::after { transform: translateX(15px); }
 .switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
 

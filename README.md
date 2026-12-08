@@ -88,7 +88,7 @@ src/
     tabs.js            给标签页发消息，必要时补注入内容脚本
   shared/              普通脚本（内容脚本和扩展页面共用）：Markdown 渲染、图标
   content/             内容脚本：core（通信、界面宿主）、selection（划词工具栏）、page（网页翻译）
-  pages/               弹出页、侧边栏、设置页
+  pages/               侧边栏、设置页
 ```
 
 ## 已知限制

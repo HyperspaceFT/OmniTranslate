@@ -217,8 +217,8 @@
     card.effortTrigger.hidden = !levels.length;
     if (levels.length) {
       const cur = levels.find((l) => l.id === sel.reasoning) ?? levels[0];
-      card.effortLabel.textContent = `Effort · ${cur.shortLabel || cur.label}`;
-      card.effortTrigger.title = sel.reasoningNote ? `思考强度：${cur.label}（${sel.reasoningNote}）` : `思考强度：${cur.label}`;
+      card.effortLabel.textContent = `思考 · ${cur.shortLabel || cur.label}`;
+      card.effortTrigger.title = sel.reasoningNote ? `思考预算：${cur.label}（${sel.reasoningNote}）` : `思考预算：${cur.label}`;
     }
   }
 
@@ -304,7 +304,6 @@
         });
       },
     }, [
-      OT.el('span', { class: 't-icon' }, OT.icon('sparkles', 12)),
       modelLabel,
       OT.el('span', { class: 't-chev' }, OT.icon('chevronDown', 12)),
     ]);
@@ -523,7 +522,7 @@
       onMeta: (meta) => {
         if (!isCurrent()) return;
         card.format = meta.format;
-        const badge = `${meta.providerName} · ${meta.model}${meta.fast ? ' ⚡' : ''}`;
+        const badge = `${meta.providerName} · ${meta.model}${meta.fast ? ' · Fast' : ''}`;
         card.status.textContent = badge;
         card.status.title = badge;
       },

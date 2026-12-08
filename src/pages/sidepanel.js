@@ -315,7 +315,7 @@ async function run() {
       onMeta: (meta) => {
         if (!isCurrent()) return;
         format = meta.format;
-        const info = `${meta.providerName} · ${meta.model}${meta.fast ? ' ⚡' : ''}`;
+        const info = `${meta.providerName} · ${meta.model}${meta.fast ? ' · Fast' : ''}`;
         $('meta').textContent = info;
         $('meta').title = info;
       },

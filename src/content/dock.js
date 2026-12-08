@@ -211,10 +211,12 @@
   function updatePanelLiveStatus() {
     if (!panelParts) return;
     const ps = OT.pageState;
+    // 空闲是常态，不显示状态徽标；只在翻译中、已翻译、出错时显示
     const statusText = ps.error ? '出错'
       : ps.active
         ? (ps.busy ? `${ps.done}/${Math.max(ps.total, ps.done)}` : ps.total ? `已译 ${ps.done} 段` : '无需翻译')
-        : '就绪';
+        : '';
+    panelParts.statusPill.hidden = !statusText;
     panelParts.statusPill.className = `dock-status-pill${ps.error ? ' error' : ps.active ? (ps.busy ? ' busy' : ' ok') : ''}`;
     panelParts.statusPill.textContent = statusText;
     panelParts.statusPill.title = ps.error || statusText;
@@ -374,7 +376,6 @@
         });
       },
     }, [
-      OT.el('span', { class: 't-icon' }, OT.icon('sparkles', 13)),
       OT.el('span', { class: 't-label', text: sel ? sel.displayModel : '选择模型' }),
       OT.el('span', { class: 't-chev' }, OT.icon('chevronDown', 13)),
     ]);
@@ -406,7 +407,7 @@
 
     // Effort 思考强度（仅当所选模型支持思考强度时显示）
     if (sel?.supportsReasoning && sel.reasoningLevels?.length) {
-      const pills = OT.el('div', { class: 'effort-pills', role: 'radiogroup', 'aria-label': '思考强度 Effort' },
+      const pills = OT.el('div', { class: 'effort-pills', role: 'radiogroup', 'aria-label': '思考预算' },
         sel.reasoningLevels.map((lv) => OT.el('button', {
           class: `effort-pill${lv.id === sel.reasoning ? ' active' : ''}`,
           role: 'radio',
@@ -419,7 +420,7 @@
         })),
       );
       boxRows.push(OT.el('div', { class: 'dock-row col', title: sel.reasoningNote || '' }, [
-        OT.el('span', { class: 'dock-row-label' }, [OT.icon('sliders', 12), '思考强度（Effort）']),
+        OT.el('span', { class: 'dock-row-label' }, [OT.icon('sliders', 12), '思考预算']),
         pills,
       ]));
     }
@@ -446,12 +447,12 @@
 
     const hideBtn = OT.el('button', {
       class: 'dock-hide-btn',
-      title: '在此网站隐藏悬浮球（可在工具栏弹窗或设置中重新开启）',
+      title: '在此网站隐藏悬浮球（可在侧边栏或设置中重新开启）',
       onclick: async () => {
         closePanel();
         try {
           await OT.toggleSiteSetting('floatingBallDisabledSites', true);
-          OT.toast('已在此网站隐藏悬浮球，可在工具栏弹窗中重新开启');
+          OT.toast('已在此网站隐藏悬浮球，可在侧边栏中重新开启');
         } catch (e) {
           OT.toast(e.message);
         }

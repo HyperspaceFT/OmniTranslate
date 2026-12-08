@@ -165,7 +165,7 @@ export function resolveEnabledModels(def, cfg) {
   return [configuredModel(def, cfg)];
 }
 
-// 返回给悬浮球、划词菜单、侧边栏、弹出页展示的「已启用模型」目录（按服务分组）。
+// 返回给悬浮球、划词菜单、侧边栏展示的「已启用模型」目录（按服务分组）。
 // 优先列出已配置 API Key 的服务中启用的模型；若全部清空或尚未配置任何 Key，则提供安全的兜底项
 export function getEnabledModelCatalog(settings) {
   const groups = [];

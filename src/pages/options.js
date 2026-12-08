@@ -86,7 +86,7 @@ function showSaved(text, isError = false) {
   savedTimer = setTimeout(() => { el.style.opacity = '0'; }, isError ? 5000 : 1500);
 }
 
-// 别的页面（弹出页、侧边栏、悬浮球）改了设置时同步过来；正在编辑的输入框不动
+// 别的页面（侧边栏、悬浮球）改了设置时同步过来；正在编辑的输入框不动
 function setValue(id, value) {
   const el = $(id);
   if (el && document.activeElement !== el) el.value = value;
@@ -143,8 +143,8 @@ function renderEnabledSummary() {
     const empty = document.createElement('div');
     empty.className = 'summary-empty';
     empty.textContent = PROVIDERS.some((p) => isConfigured(settings, p.id))
-      ? '当前已配置的服务尚未勾选启用模型，请在下方勾选想要快捷切换的模型。'
-      : '请先在下方选择一家模型服务并填写 API Key，勾选的模型会自动出现在快捷下拉菜单中。';
+      ? '还没有启用任何模型，在下面勾选。'
+      : '还没有填写 API Key。';
     box.replaceChildren(empty);
     return;
   }
@@ -243,7 +243,7 @@ function renderModelOptions() {
   $('p-model-help').textContent = `留空使用默认模型 ${def.defaultModel}`;
   $('p-fetch-help').textContent = fetched.length
     ? `已从服务端拉取 ${fetched.length} 个模型，可在下方筛选并勾选启用`
-    : '点击芯片即可启用或取消启用模型；也可以手动添加或从服务端拉取完整列表';
+    : '';
 }
 
 function renderEnabledModels() {

@@ -1,4 +1,5 @@
-body { min-width: 280px; background: var(--bg-soft); }
+/* min-height：内容不满一屏时，下面不露出 html 的底色 */
+body { min-width: 280px; min-height: 100vh; background: var(--bg-soft); }
 
 .top {
   position: sticky;
@@ -8,8 +9,7 @@ body { min-width: 280px; background: var(--bg-soft); }
   align-items: center;
   gap: 8px;
   padding: 9px 10px 9px 12px;
-  background: color-mix(in srgb, var(--bg) 92%, transparent);
-  backdrop-filter: blur(12px);
+  background: var(--bg);
   border-bottom: 1px solid var(--border);
 }
 .top .brand { flex: none; font-size: 14px; }

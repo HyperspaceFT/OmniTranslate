@@ -483,7 +483,7 @@
 
   const UI_CSS = `
 :host {
-  --bg: rgba(255, 255, 255, 0.96);
+  --bg: #ffffff;
   --bg-solid: #ffffff;
   --bg-soft: #f4f5fa;
   --bg-sunken: #eaecf4;
@@ -491,11 +491,9 @@
   --muted: #667085;
   --border: rgba(15, 23, 42, 0.09);
   --border-strong: rgba(15, 23, 42, 0.16);
-  --hover: rgba(99, 102, 241, 0.08);
-  --accent: #6366f1;
-  --accent-2: #8b5cf6;
-  --accent-grad: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
-  --accent-soft: rgba(99, 102, 241, 0.12);
+  --hover: rgba(15, 23, 42, 0.06);
+  --accent: #4f5bd5;
+  --accent-soft: rgba(79, 91, 213, 0.12);
   --accent-fg: #ffffff;
   --fast: #d97706;
   --fast-soft: rgba(245, 158, 11, 0.14);
@@ -508,7 +506,7 @@
 }
 @media (prefers-color-scheme: dark) {
   :host {
-    --bg: rgba(25, 27, 34, 0.95);
+    --bg: #191b22;
     --bg-solid: #191b22;
     --bg-soft: #222530;
     --bg-sunken: #15171e;
@@ -516,12 +514,10 @@
     --muted: #949cb2;
     --border: rgba(255, 255, 255, 0.10);
     --border-strong: rgba(255, 255, 255, 0.18);
-    --hover: rgba(129, 140, 248, 0.14);
-    --accent: #818cf8;
-    --accent-2: #a78bfa;
-    --accent-grad: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
-    --accent-soft: rgba(129, 140, 248, 0.18);
-    --accent-fg: #ffffff;
+    --hover: rgba(255, 255, 255, 0.08);
+    --accent: #8b95f7;
+    --accent-soft: rgba(139, 149, 247, 0.18);
+    --accent-fg: #14161b;
     --fast: #fbbf24;
     --fast-soft: rgba(251, 191, 36, 0.16);
     --danger: #f87171;
@@ -551,7 +547,6 @@ svg { flex: none; display: block; }
 @keyframes ot-fade { from { opacity: 0; transform: scale(0.96); } }
 @keyframes ot-blink { 50% { opacity: 0; } }
 @keyframes ot-pulse { 50% { opacity: 0.38; } }
-@keyframes ot-ring { 0% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.48); } 70% { box-shadow: 0 0 0 8px rgba(99, 102, 241, 0); } 100% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0); } }
 
 /* 滚动条 */
 .ot ::-webkit-scrollbar { width: 5px; height: 5px; }
@@ -588,12 +583,11 @@ svg { flex: none; display: block; }
 .btn.subtle { background: var(--bg-soft); border: 1px solid var(--border); }
 .btn.subtle:hover { border-color: var(--border-strong); background: var(--bg-sunken); }
 .btn.primary {
-  background: var(--accent-grad);
+  background: var(--accent);
   color: var(--accent-fg);
   font-weight: 600;
-  box-shadow: 0 3px 10px rgba(99, 102, 241, 0.28);
 }
-.btn.primary:hover { filter: brightness(1.06); box-shadow: 0 5px 14px rgba(99, 102, 241, 0.36); }
+.btn.primary:hover { background: var(--accent); filter: brightness(1.08); }
 .btn.done svg { color: var(--ok); }
 
 /* 迷你开关 */
@@ -619,9 +613,9 @@ svg { flex: none; display: block; }
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
   transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-.mini-switch.on { background: var(--accent-grad); border-color: transparent; }
+.mini-switch.on { background: var(--accent); border-color: transparent; }
 .mini-switch.on::after { transform: translateX(15px); }
-.mini-switch.fast.on { background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%); }
+.mini-switch.fast.on { background: var(--fast); }
 
 /* 下拉触发器 */
 .trigger {
@@ -652,8 +646,6 @@ svg { flex: none; display: block; }
   display: flex;
   flex-direction: column;
   background: var(--bg);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
   border: 1px solid var(--border-strong);
   border-radius: 12px;
   box-shadow: var(--shadow);
@@ -674,7 +666,7 @@ svg { flex: none; display: block; }
 }
 .menu-group:not(:first-child) { margin-top: 3px; border-top: 1px solid var(--border); padding-top: 7px; }
 .menu-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--border-strong); flex: none; }
-.menu-dot.on { background: var(--ok); }
+.menu-dot.on { display: none; }
 .menu-item {
   width: 100%;
   display: flex;
@@ -723,8 +715,6 @@ svg { flex: none; display: block; }
   gap: 2px;
   padding: 4px;
   background: var(--bg);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
   border: 1px solid var(--border);
   border-radius: 12px;
   box-shadow: var(--shadow);
@@ -736,11 +726,10 @@ svg { flex: none; display: block; }
   height: 24px;
   margin: 0 3px 0 2px;
   border-radius: 7px;
-  background: var(--accent-grad);
-  color: #fff;
+  background: var(--accent);
+  color: var(--accent-fg);
   display: grid;
   place-items: center;
-  box-shadow: 0 2px 6px rgba(99, 102, 241, 0.32);
   flex: none;
 }
 .toolbar button {
@@ -757,7 +746,7 @@ svg { flex: none; display: block; }
   transition: background 0.12s, color 0.12s;
 }
 .toolbar button.icon-only { padding: 0 7px; }
-.toolbar button:hover { background: var(--hover); color: var(--accent); }
+.toolbar button:hover { background: var(--hover); }
 .toolbar button svg { color: var(--accent); }
 .toolbar button.done svg { color: var(--ok); }
 .toolbar .sep { width: 1px; height: 16px; margin: 0 3px; background: var(--border); }
@@ -771,8 +760,6 @@ svg { flex: none; display: block; }
   display: flex;
   flex-direction: column;
   background: var(--bg);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
   border: 1px solid var(--border);
   border-radius: 15px;
   box-shadow: var(--shadow);
@@ -794,8 +781,8 @@ svg { flex: none; display: block; }
   width: 22px;
   height: 22px;
   border-radius: 7px;
-  background: var(--accent-grad);
-  color: #fff;
+  background: var(--accent);
+  color: var(--accent-fg);
   display: grid;
   place-items: center;
   flex: none;
@@ -924,8 +911,6 @@ svg { flex: none; display: block; }
   justify-content: center;
   padding: 4px;
   background: var(--bg);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--border-strong);
   box-shadow: var(--shadow-sm);
   cursor: pointer;
@@ -967,13 +952,11 @@ svg { flex: none; display: block; }
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: var(--accent-grad);
-  color: #ffffff;
+  background: var(--accent);
+  color: var(--accent-fg);
   display: grid;
   place-items: center;
-  box-shadow: 0 3px 10px rgba(99, 102, 241, 0.34);
 }
-.dock-ball.busy .dock-orb { animation: ot-ring 1.6s ease-out infinite; }
 .dock-badge {
   position: absolute;
   bottom: -1px;
@@ -994,8 +977,6 @@ svg { flex: none; display: block; }
   width: 312px;
   max-width: calc(100vw - 64px);
   background: var(--bg);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
   border: 1px solid var(--border);
   border-radius: 16px;
   box-shadow: var(--shadow);
@@ -1033,8 +1014,8 @@ svg { flex: none; display: block; }
   width: 22px;
   height: 22px;
   border-radius: 7px;
-  background: var(--accent-grad);
-  color: #fff;
+  background: var(--accent);
+  color: var(--accent-fg);
   display: grid;
   place-items: center;
 }
@@ -1096,10 +1077,8 @@ svg { flex: none; display: block; }
 .dock-error .btn { align-self: flex-start; height: 26px; font-size: 12px; }
 
 .dock-box {
-  background: var(--bg-soft);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 9px 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
   display: flex;
   flex-direction: column;
   gap: 9px;
@@ -1185,8 +1164,6 @@ svg { flex: none; display: block; }
   gap: 2px;
   padding: 4px;
   background: var(--bg);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
   border: 1px solid var(--border);
   border-radius: 999px;
   box-shadow: var(--shadow);
