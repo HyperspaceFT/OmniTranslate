@@ -96,7 +96,7 @@
     if (!actions.length) return;
     const { root } = OT.host();
     const el = OT.el('div', { class: 'ot toolbar', role: 'toolbar', 'aria-label': 'OmniTranslate' });
-    el.append(OT.el('span', { class: 'toolbar-logo', title: 'OmniTranslate' }, OT.icon('translate', 14)));
+    el.append(OT.el('span', { class: 'toolbar-logo', title: 'OmniTranslate', 'aria-hidden': 'true' }, '译'));
     let needSep = false;
     for (const id of actions) {
       const action = ACTIONS[id];
@@ -246,7 +246,7 @@
       }));
     }
     const head = OT.el('div', { class: 'card-head' }, [
-      OT.el('span', { class: 'card-brand' }, OT.icon('translate', 13)),
+      OT.el('span', { class: 'card-brand', 'aria-hidden': 'true' }, '译'),
       tabs,
       OT.el('button', { class: 'icon-btn', title: '设置', 'aria-label': '设置', onclick: () => OT.send({ type: 'openOptions' }).catch((e) => OT.toast(e.message)) }, OT.icon('settings', 15)),
       OT.el('button', { class: 'icon-btn', title: '关闭（Esc）', 'aria-label': '关闭', onclick: closeCard }, OT.icon('close', 15)),

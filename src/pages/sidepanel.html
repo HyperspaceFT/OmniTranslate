@@ -13,17 +13,17 @@
 <body>
   <header class="top">
     <div class="brand"><img src="../../icons/icon-32.png" alt="">OmniTranslate</div>
-    <select id="model-select" aria-label="翻译模型" title="选择翻译模型"></select>
+    <select id="model-select" class="ghost" aria-label="翻译模型" title="选择翻译模型"></select>
     <button class="icon-btn" id="open-options" title="设置" aria-label="设置" data-icon="settings"></button>
   </header>
 
   <main>
     <div class="banner" id="no-key" hidden>
       <span id="no-key-text"></span>
-      <button class="btn small primary" id="setup">去设置</button>
+      <button class="btn small" id="setup">去设置</button>
     </div>
 
-    <section class="card page-card" id="page-card">
+    <section class="page-card" id="page-card">
       <div class="page-head">
         <button type="button" class="btn primary page-toggle" id="toggle-page">
           <span data-icon="globe"></span><span id="toggle-label">翻译此页面</span><kbd id="toggle-key">Alt+A</kbd>
@@ -83,22 +83,22 @@
       </div>
     </section>
 
-    <div class="segmented tasks" id="tasks" role="tablist" aria-label="任务"></div>
+    <div class="tasks" id="tasks" role="tablist" aria-label="任务"></div>
 
-    <section class="card input-card">
+    <section class="input-card">
       <textarea id="input" rows="7" placeholder="输入或粘贴文字，Ctrl+Enter 执行" spellcheck="false"></textarea>
 
       <div class="param-bar">
         <label class="param-item" id="lang-wrap">
           <span class="muted">译为</span>
-          <select id="target-lang" aria-label="目标语言"></select>
+          <select id="target-lang" class="ghost" aria-label="目标语言"></select>
         </label>
         <button type="button" class="pill-toggle" id="fast-toggle" hidden>
           <span data-icon="zap"></span>Fast
         </button>
         <label class="param-item" id="effort-wrap" hidden>
           <span class="muted">思考预算</span>
-          <select id="effort-select" aria-label="思考预算"></select>
+          <select id="effort-select" class="ghost" aria-label="思考预算"></select>
         </label>
       </div>
 
@@ -110,7 +110,7 @@
       </div>
     </section>
 
-    <section class="card output-card" id="output-card" hidden>
+    <section class="output-card" id="output-card" hidden>
       <div class="output" id="output" aria-live="polite"></div>
       <div class="bar">
         <span class="meta muted" id="meta"></span>

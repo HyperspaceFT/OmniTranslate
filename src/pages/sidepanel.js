@@ -234,6 +234,8 @@ function renderRunButton() {
 function updateCount() {
   const length = $('input').value.length;
   $('count').textContent = length ? `${length} 字` : '';
+  // 没有可处理的文字时，执行按钮先不显眼（样式见 #run.primary.idle）；点它仍会把焦点放回输入框
+  $('run').classList.toggle('idle', !$('input').value.trim());
 }
 
 function renderOutput(text, { running = false } = {}) {

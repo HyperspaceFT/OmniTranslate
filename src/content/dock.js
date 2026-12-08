@@ -7,7 +7,7 @@
   if (!OT || OT.dock) return;
   OT.dock = true;
 
-  const BALL_SIZE = 42;
+  const BALL_SIZE = 36;
   const EDGE_MARGIN = 20;
 
   let ball = null;
@@ -252,7 +252,7 @@
 
     const head = OT.el('div', { class: 'dock-head' }, [
       OT.el('span', { class: 'dock-head-title' }, [
-        OT.el('span', { class: 'dock-head-logo' }, OT.icon('translate', 13)),
+        OT.el('span', { class: 'dock-head-logo', 'aria-hidden': 'true' }, '译'),
         '网页翻译',
       ]),
       parts.statusPill,
@@ -478,7 +478,7 @@
     const { root } = OT.host();
     if (!ball?.isConnected) {
       badge = OT.el('span', { class: 'dock-badge', hidden: true });
-      const orb = OT.el('span', { class: 'dock-orb' }, [OT.icon('translate', 17), badge]);
+      const orb = OT.el('span', { class: 'dock-orb' }, ['译', badge]);
       ball = OT.el('button', {
         class: `ot dock-ball ${side}`,
         'aria-label': 'OmniTranslate 网页翻译悬浮球',

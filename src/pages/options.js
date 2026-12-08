@@ -33,11 +33,40 @@ const fetchedModels = {};
 // ---------- 左侧导航高亮 ----------
 
 const navItems = [...document.querySelectorAll('.nav-item')];
+const navSections = navItems.map((n) => document.getElementById(n.dataset.section));
+// 点击目录后页面会平滑滚动过去；滚动结束之前高亮停在点击的那一项上，不跟着途经的分区跳
+let navLockTimer = null;
+
+function setActiveNav(id) {
+  for (const n of navItems) n.classList.toggle('active', n.dataset.section === id);
+}
+
+// 滚动时高亮当前分区：标题已经滚到顶栏下方的最后一个分区；滚到页底时取最后一个（它可能滚不到顶）
+function syncNavToScroll() {
+  if (navLockTimer) return;
+  let current = navSections[0];
+  for (const section of navSections) {
+    if (section && section.getBoundingClientRect().top <= 120) current = section;
+  }
+  const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+  if (atBottom && window.scrollY > 0) current = navSections.at(-1);
+  if (current) setActiveNav(current.id);
+}
+
 for (const item of navItems) {
   item.addEventListener('click', () => {
-    for (const n of navItems) n.classList.toggle('active', n === item);
+    setActiveNav(item.dataset.section);
+    clearTimeout(navLockTimer);
+    navLockTimer = setTimeout(() => { navLockTimer = null; }, 1500);
   });
 }
+window.addEventListener('scroll', syncNavToScroll, { passive: true });
+window.addEventListener('scrollend', () => {
+  clearTimeout(navLockTimer);
+  navLockTimer = null;
+});
+// 打开时页面可能已经带着滚动位置（刷新后浏览器会恢复），先对一次
+syncNavToScroll();
 
 // ---------- 保存 ----------
 
@@ -149,21 +178,30 @@ function renderEnabledSummary() {
     return;
   }
 
-  const chips = [];
+  // 每个服务一行：服务名只写一次，后面跟它启用的模型
+  const rows = [];
   for (const { provider, models } of configuredGroups) {
+    const row = document.createElement('div');
+    row.className = 'summary-group';
+
+    const pTag = document.createElement('span');
+    pTag.className = 'p-tag';
+    pTag.textContent = provider.name;
+
+    const list = document.createElement('div');
+    list.className = 'summary-models';
+    row.append(pTag, list);
+    rows.push(row);
+
     for (const modelId of models) {
       const chip = document.createElement('span');
       chip.className = 'summary-chip';
-
-      const pTag = document.createElement('span');
-      pTag.className = 'p-tag';
-      pTag.textContent = provider.name;
 
       const mName = document.createElement('span');
       mName.className = 'm-name';
       mName.textContent = modelId;
 
-      chip.append(pTag, mName);
+      chip.append(mName);
       if (supportsFast(provider, modelId)) {
         const zap = document.createElement('span');
         zap.className = 'zap-dot';
@@ -181,10 +219,10 @@ function renderEnabledSummary() {
       removeBtn.addEventListener('click', () => toggleModelEnabled(provider.id, modelId));
       chip.append(removeBtn);
 
-      chips.push(chip);
+      list.append(chip);
     }
   }
-  box.replaceChildren(...chips);
+  box.replaceChildren(...rows);
 }
 
 // ---------- 模型服务列表与编辑区 ----------
