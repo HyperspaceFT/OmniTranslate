@@ -754,11 +754,60 @@ svg { flex: none; display: block; }
   transition: background 0.12s;
 }
 .toolbar button.icon-only { padding: 0 7px; }
-.toolbar button:hover { background: var(--hover); }
+.toolbar button:hover, .toolbar button.open { background: var(--hover); }
 .toolbar button svg { color: var(--ink-3); transition: color 0.12s; }
-.toolbar button:hover svg { color: var(--ink); }
+.toolbar button:hover svg, .toolbar button.open svg { color: var(--ink); }
 .toolbar button.done svg { color: var(--ok); }
 .toolbar .sep { width: 1px; height: 16px; margin: 0 4px; background: var(--rule); }
+
+/* 划词工具栏的设置面板（齿轮打开）：行的样式和悬浮球面板共用 .dock-box / .dock-row */
+.tool-panel {
+  position: fixed;
+  z-index: 13;
+  width: 304px;
+  max-width: calc(100vw - 16px);
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  user-select: none;
+  animation: ot-fade 0.14s var(--ease);
+}
+.tool-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tool-panel-title { font-weight: 600; }
+.tool-checks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; margin: 0 -4px; }
+.tool-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 4px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--ink-3);
+  white-space: nowrap;
+  transition: background 0.12s, color 0.12s;
+}
+.tool-check:hover { background: var(--hover); color: var(--ink); }
+.tool-check[aria-checked="true"] { color: var(--ink); }
+.tool-check-box {
+  width: 14px;
+  height: 14px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border: 1px solid var(--rule-strong);
+  border-radius: 4px;
+  background: var(--field);
+  color: transparent;
+  transition: background 0.12s, border-color 0.12s;
+}
+.tool-check[aria-checked="true"] .tool-check-box { background: var(--pen); border-color: var(--pen); color: var(--pen-fg); }
 
 /* 划词结果卡片：一张贴在页边的批注 */
 .card {
@@ -1120,7 +1169,7 @@ svg { flex: none; display: block; }
   gap: 8px;
   cursor: pointer;
 }
-.dock-hide-btn {
+.dock-hide-btn, .tool-panel-link {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -1131,7 +1180,7 @@ svg { flex: none; display: block; }
   color: var(--ink-3);
   transition: background 0.12s, color 0.12s;
 }
-.dock-hide-btn:hover { background: var(--hover); color: var(--ink); }
+.dock-hide-btn:hover, .tool-panel-link:hover { background: var(--hover); color: var(--ink); }
 
 /* 备用网页翻译状态条（关闭悬浮球时显示） */
 .pill {

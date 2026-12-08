@@ -1,7 +1,7 @@
 import { PROVIDERS, resolveModel } from './lib/providers.js';
 import { LANGUAGES } from './lib/languages.js';
 import { TASKS } from './lib/prompts.js';
-import { getEnabledModelCatalog, isConfigured, loadSettings, resolveTaskSelection, saveSettings } from './lib/settings.js';
+import { TOOLBAR_ACTIONS, getEnabledModelCatalog, isConfigured, loadSettings, resolveTaskSelection, saveSettings } from './lib/settings.js';
 import { runTask } from './lib/tasks.js';
 import { sendToTab } from './lib/tabs.js';
 
@@ -135,6 +135,7 @@ const CONTENT_WRITABLE = new Set([
   'activeProvider', 'activeModel', 'activeReasoning', 'activeFast',
   'pageProvider', 'pageModel', 'pageReasoning', 'pageFast',
   'floatingBallEnabled', 'floatingBallSide', 'floatingBallY',
+  'toolbarActions',
 ]);
 const SITE_LIST_KEYS = new Set(['autoTranslateSites', 'floatingBallDisabledSites', 'disabledSites']);
 
@@ -144,6 +145,11 @@ const handlers = {
   },
   async saveSettings({ patch }) {
     const allowed = Object.fromEntries(Object.entries(patch ?? {}).filter(([k]) => CONTENT_WRITABLE.has(k)));
+    // 工具栏按钮列表只收已知的几项，顺序固定（和设置页保存的一致）
+    if ('toolbarActions' in allowed) {
+      const chosen = Array.isArray(allowed.toolbarActions) ? allowed.toolbarActions : [];
+      allowed.toolbarActions = TOOLBAR_ACTIONS.filter((a) => chosen.includes(a));
+    }
     const updated = await saveSettings(allowed);
     return { ok: true, config: contentConfig(updated) };
   },

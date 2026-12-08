@@ -1,5 +1,6 @@
 // 划词工具栏和结果卡片：选中文字后弹出工具栏（翻译 / 润色 / 纠错 / 总结 / 解释 / 复制 / 侧边栏），
-// 点了之后在选区旁边打开卡片，可在下拉菜单中切换启用模型、Fast 模式与思考强度（Effort），流式显示结果并支持复制、替换原文或重试
+// 点了之后在选区旁边打开卡片，可在下拉菜单中切换启用模型、Fast 模式与思考强度（Effort），流式显示结果并支持复制、替换原文或重试；
+// 工具栏末尾的齿轮打开一个小设置面板：默认模型、Fast 模式、思考强度，以及工具栏上显示哪些功能
 (() => {
   const OT = globalThis.__omniTranslate;
   if (!OT || OT.selection) return;
@@ -12,13 +13,16 @@
     summarize: { label: '总结', icon: 'summarize' },
     explain: { label: '解释', icon: 'explain' },
     copy: { label: '复制', icon: 'copy' },
-    sidepanel: { label: '在侧边栏中打开', icon: 'sidepanel', iconOnly: true },
+    sidepanel: { label: '在侧边栏中打开', shortLabel: '侧边栏', icon: 'sidepanel', iconOnly: true },
   };
   const TASK_IDS = ['translate', 'polish', 'grammar', 'summarize', 'explain'];
   const MAX_TEXT = 20000;
   const TEXT_INPUT_TYPES = new Set(['text', 'search', 'url', 'email', 'tel', '']);
 
   let toolbar = null;
+  let toolbarInfo = null;
+  let toolPanel = null;
+  let toolPanelStale = false;
   let card = null;
   let pointer = null;
 
@@ -86,23 +90,26 @@
   // ---------- 工具栏 ----------
 
   function hideToolbar() {
+    closeToolPanel();
     toolbar?.remove();
     toolbar = null;
+    toolbarInfo = null;
   }
 
-  function showToolbar(info) {
-    hideToolbar();
-    const actions = (OT.config.settings.toolbarActions ?? []).filter((a) => ACTIONS[a]);
-    if (!actions.length) return;
-    const { root } = OT.host();
-    const el = OT.el('div', { class: 'ot toolbar', role: 'toolbar', 'aria-label': 'OmniTranslate' });
-    el.append(OT.el('span', { class: 'toolbar-logo', title: 'OmniTranslate', 'aria-hidden': 'true' }, '译'));
+  function shownActions() {
+    return (OT.config.settings.toolbarActions ?? []).filter((a) => ACTIONS[a]);
+  }
+
+  // 填工具栏上的按钮；在设置面板里改了「显示哪些功能」之后也用它原地重建
+  function fillToolbar() {
+    const info = toolbarInfo;
+    const nodes = [OT.el('span', { class: 'toolbar-logo', title: 'OmniTranslate', 'aria-hidden': 'true' }, '译')];
     let needSep = false;
-    for (const id of actions) {
+    for (const id of shownActions()) {
       const action = ACTIONS[id];
       // 复制和侧边栏跟在任务按钮后面，中间加一条分隔线
       if (!TASK_IDS.includes(id) && needSep) {
-        el.append(OT.el('span', { class: 'sep' }));
+        nodes.push(OT.el('span', { class: 'sep' }));
         needSep = false;
       }
       if (TASK_IDS.includes(id)) needSep = true;
@@ -112,12 +119,31 @@
         'aria-label': action.label,
         onclick: (event) => onToolbarAction(id, info, event.currentTarget),
       }, [OT.icon(action.icon, 14), action.iconOnly ? null : action.label]);
-      el.append(button);
+      nodes.push(button);
     }
+    // 齿轮固定在最后，不在可选功能里：它要是也能关掉，就没法再打开设置面板了
+    nodes.push(OT.el('span', { class: 'sep' }), OT.el('button', {
+      class: `icon-only tool-gear${toolPanel ? ' open' : ''}`,
+      title: '划词设置',
+      'aria-label': '划词设置',
+      'aria-haspopup': 'dialog',
+      'aria-expanded': toolPanel ? 'true' : 'false',
+      onclick: toggleToolPanel,
+    }, OT.icon('settings', 14)));
+    toolbar.replaceChildren(...nodes);
+  }
+
+  function showToolbar(info) {
+    hideToolbar();
+    if (!shownActions().length) return;
+    const { root } = OT.host();
+    const el = OT.el('div', { class: 'ot toolbar', role: 'toolbar', 'aria-label': 'OmniTranslate' });
     // 按下时阻止默认行为，点按钮不会让网页的选区或输入框失去焦点
     el.addEventListener('mousedown', (event) => event.preventDefault());
     root.append(el);
     toolbar = el;
+    toolbarInfo = info;
+    fillToolbar();
 
     const box = el.getBoundingClientRect();
     const anchorX = pointer?.x ?? info.rect.right;
@@ -144,6 +170,195 @@
       return;
     }
     openCard(id, info);
+  }
+
+  // ---------- 工具栏设置面板 ----------
+  // 改的是划词卡片和侧边栏共用的默认模型（active*）以及工具栏按钮列表，改完立即保存
+
+  function openOptions() {
+    OT.send({ type: 'openOptions' }).catch((e) => OT.toast(e.message));
+  }
+
+  function saveToolSettings(patch) {
+    OT.updateSettings(patch).catch((e) => OT.toast(e.message));
+  }
+
+  function setGearOpen(open) {
+    const gear = toolbar?.querySelector('.tool-gear');
+    gear?.classList.toggle('open', open);
+    gear?.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  function closeToolPanel() {
+    if (!toolPanel) return;
+    OT.closeMenu();
+    toolPanel.remove();
+    toolPanel = null;
+    toolPanelStale = false;
+    setGearOpen(false);
+  }
+
+  function toggleToolPanel() {
+    if (toolPanel) {
+      closeToolPanel();
+      return;
+    }
+    toolPanel = OT.el('div', { class: 'ot tool-panel', role: 'dialog', 'aria-label': '划词设置' });
+    toolPanel.addEventListener('mousedown', (event) => event.preventDefault());
+    OT.host().root.append(toolPanel);
+    setGearOpen(true);
+    renderToolPanel();
+  }
+
+  // 工具栏的位置和尺寸。取样式里的 left / top 和 offset 尺寸，不用 getBoundingClientRect：
+  // 入场动画带位移和缩放，动画没放完时量到的矩形是偏的
+  function toolbarBox() {
+    const left = parseFloat(toolbar.style.left) || 0;
+    const top = parseFloat(toolbar.style.top) || 0;
+    const width = toolbar.offsetWidth;
+    return { left, top, right: left + width, bottom: top + toolbar.offsetHeight, width };
+  }
+
+  function placeToolPanel() {
+    const el = toolPanel;
+    el.style.maxHeight = '';
+    const bar = toolbarBox();
+    const box = { width: el.offsetWidth, height: el.offsetHeight };
+    const left = Math.max(8, Math.min(bar.right - box.width, viewWidth() - box.width - 8));
+    el.style.left = `${left}px`;
+    const above = bar.top - 14;
+    const below = viewHeight() - bar.bottom - 14;
+    // 工具栏在选区上方时面板优先往上开，不盖住选中的文字；哪边都放不下就用空间大的一边
+    const preferAbove = bar.top < toolbarInfo.rect.top;
+    const goAbove = preferAbove ? (above >= box.height || above > below) : (below < box.height && above > below);
+    if (goAbove) {
+      el.style.top = '';
+      el.style.bottom = `${viewHeight() - bar.top + 6}px`;
+    } else {
+      el.style.bottom = '';
+      el.style.top = `${bar.bottom + 6}px`;
+    }
+    el.style.maxHeight = `${Math.max(120, goAbove ? above : below)}px`;
+  }
+
+  function renderToolPanel() {
+    if (!toolPanel || !toolbar) return;
+    toolPanelStale = false;
+    const sel = OT.config.activeSelection;
+
+    const head = OT.el('div', { class: 'tool-panel-head' }, [
+      OT.el('span', { class: 'tool-panel-title', text: '划词设置' }),
+      OT.el('button', { class: 'tool-panel-link', title: '打开完整的设置页', onclick: openOptions }, [OT.icon('external', 12), '全部设置']),
+    ]);
+
+    // 模型（来自设置中启用的模型列表）
+    const rows = [OT.el('div', { class: 'dock-row' }, [
+      OT.el('span', { class: 'dock-row-label', text: '模型' }),
+      OT.el('button', {
+        class: 'trigger',
+        title: sel ? `${sel.providerName} · ${sel.displayModel}` : '选择模型',
+        onclick: (event) => {
+          OT.openModelMenu(event.currentTarget, {
+            currentProviderId: sel?.providerId,
+            currentModel: sel?.model,
+            align: 'right',
+            onSelect: (providerId, modelId, info) => {
+              const desc = info ?? OT.findModelInfo(providerId, modelId);
+              saveToolSettings({
+                activeProvider: providerId,
+                activeModel: modelId,
+                activeReasoning: desc?.supportsReasoning ? desc.defaultReasoning : '',
+                activeFast: desc?.supportsFast ? Boolean(desc.defaultFast) : null,
+              });
+            },
+          });
+        },
+      }, [
+        OT.el('span', { class: 't-label', text: sel ? sel.displayModel : '选择模型' }),
+        OT.el('span', { class: 't-chev' }, OT.icon('chevronDown', 13)),
+      ]),
+    ])];
+
+    // 换 Fast 或思考强度时把当前模型一起写回去，不然后台会按服务的默认模型重新解析
+    const saveOverride = (extra) => saveToolSettings({
+      activeProvider: sel.providerId,
+      activeModel: sel.model,
+      activeReasoning: sel.supportsReasoning ? sel.reasoning : '',
+      activeFast: sel.supportsFast ? sel.fast : null,
+      ...extra,
+    });
+
+    // Fast 模式（仅当所选模型支持 Fast 时显示）
+    if (sel?.supportsFast) {
+      const zapIcon = OT.icon('zap', 13);
+      zapIcon.classList.add('zap');
+      rows.push(OT.el('div', { class: 'dock-row', title: sel.fastNote || '' }, [
+        OT.el('span', { class: 'dock-row-label' }, [zapIcon, 'Fast 模式']),
+        OT.el('button', {
+          class: `mini-switch fast${sel.fast ? ' on' : ''}`,
+          role: 'switch',
+          'aria-checked': sel.fast ? 'true' : 'false',
+          'aria-label': 'Fast 模式',
+          title: sel.fastNote || '开启或关闭 Fast 模式',
+          onclick: () => {
+            const nextFast = !sel.fast;
+            saveOverride({
+              activeModel: nextFast ? (sel.fastVariantOn || sel.model) : (sel.fastVariantOff || sel.model),
+              activeFast: nextFast,
+            });
+          },
+        }),
+      ]));
+    }
+
+    // Effort 思考强度（仅当所选模型支持思考强度时显示）
+    if (sel?.supportsReasoning && sel.reasoningLevels?.length) {
+      rows.push(OT.el('div', { class: 'dock-row col', title: sel.reasoningNote || '' }, [
+        OT.el('span', { class: 'dock-row-label' }, [OT.icon('sliders', 12), '思考预算']),
+        OT.el('div', { class: 'effort-pills', role: 'radiogroup', 'aria-label': '思考预算' },
+          sel.reasoningLevels.map((lv) => OT.el('button', {
+            class: `effort-pill${lv.id === sel.reasoning ? ' active' : ''}`,
+            role: 'radio',
+            'aria-checked': lv.id === sel.reasoning ? 'true' : 'false',
+            title: lv.label,
+            text: lv.shortLabel || lv.label,
+            onclick: () => {
+              if (lv.id !== sel.reasoning) saveOverride({ activeReasoning: lv.id });
+            },
+          }))),
+      ]));
+    }
+
+    // 工具栏上显示哪些功能
+    const shown = shownActions();
+    const checks = Object.entries(ACTIONS).map(([id, action]) => {
+      const on = shown.includes(id);
+      return OT.el('button', {
+        class: 'tool-check',
+        role: 'checkbox',
+        'aria-checked': on ? 'true' : 'false',
+        title: action.label,
+        onclick: () => {
+          const next = Object.keys(ACTIONS).filter((a) => (a === id ? !on : shown.includes(a)));
+          // 一个都不留的话工具栏就不再出现，这个面板也打不开了
+          if (!next.length) {
+            OT.toast('至少要留一个功能；想整个关掉划词工具栏，请到「全部设置」里关');
+            return;
+          }
+          saveToolSettings({ toolbarActions: next });
+        },
+      }, [OT.el('span', { class: 'tool-check-box' }, OT.icon('check', 10)), action.shortLabel ?? action.label]);
+    });
+
+    toolPanel.replaceChildren(
+      head,
+      OT.el('div', { class: 'dock-box' }, rows),
+      OT.el('div', { class: 'dock-box' }, [
+        OT.el('span', { class: 'dock-row-label', text: '工具栏上显示' }),
+        OT.el('div', { class: 'tool-checks', role: 'group', 'aria-label': '工具栏上显示' }, checks),
+      ]),
+    );
+    placeToolPanel();
   }
 
   // ---------- 结果卡片 ----------
@@ -629,6 +844,11 @@
 
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || (!toolbar && !card)) return;
+    // 设置面板开着时，Esc 先只关面板
+    if (toolPanel) {
+      closeToolPanel();
+      return;
+    }
     hideToolbar();
     closeCard();
   }, { capture: true, signal: OT.signal });
@@ -642,6 +862,29 @@
       hideToolbar();
     }
   }, { signal: OT.signal });
+
+  // 设置变了（多半是刚在设置面板里改的）：工具栏还开着就原地刷新按钮和面板
+  OT.onConfig(() => {
+    if (!toolbar) return;
+    if (siteDisabled() || !shownActions().length) {
+      hideToolbar();
+      return;
+    }
+    const before = toolbarBox();
+    fillToolbar();
+    // 按钮增减后宽度会变：设置面板开着时让右边缘（齿轮和面板）留在原处，不然面板会从鼠标底下挪走；
+    // 同时别让工具栏伸出可视区
+    const box = toolbarBox();
+    const left = toolPanel ? before.right - box.width : box.left;
+    toolbar.style.left = `${Math.max(8, Math.min(left, viewWidth() - box.width - 8))}px`;
+    if (!toolPanel) return;
+    // 下拉菜单开着时先不重建面板（会把菜单挂靠的按钮换掉），等菜单关了再补
+    if (OT.hasOpenMenu()) toolPanelStale = true;
+    else renderToolPanel();
+  });
+  OT.onMenuChange((open) => {
+    if (!open && toolPanel && toolPanelStale) renderToolPanel();
+  });
 
   OT.onDispose(() => {
     hideToolbar();
