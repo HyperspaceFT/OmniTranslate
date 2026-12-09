@@ -17,6 +17,10 @@
   };
   const TASK_IDS = ['translate', 'polish', 'grammar', 'summarize', 'explain'];
   const MAX_TEXT = 20000;
+  // 结果卡片最高这么高，再长就在正文里滚动：不然译文一长，卡片会一路撑到屏幕边上
+  const CARD_MAX_HEIGHT = 560;
+  // 选区上方或下方的空位不到这么高就不往那边放，放了正文也只剩一两行
+  const CARD_MIN_ROOM = 240;
   const TEXT_INPUT_TYPES = new Set(['text', 'search', 'url', 'email', 'tel', '']);
 
   let toolbar = null;
@@ -371,21 +375,30 @@
     card = null;
   }
 
+  const cardMaxHeight = () => Math.max(160, Math.min(CARD_MAX_HEIGHT, viewHeight() - 24));
+
   function placeCard(rect) {
     const el = card.el;
     const width = Math.min(452, viewWidth() - 24);
     const left = Math.max(12, Math.min((pointer?.x ?? rect.left) - 40, viewWidth() - width - 12));
-    const below = viewHeight() - rect.bottom - 20;
-    const above = rect.top - 20;
+    const cap = cardMaxHeight();
+    // 卡片离选区 10px、离屏幕边 12px，剩下的才是能用的高度
+    const below = viewHeight() - rect.bottom - 22;
+    const above = rect.top - 22;
     el.style.left = `${left}px`;
-    if (below >= 280 || below >= above) {
-      el.style.top = `${Math.min(rect.bottom + 10, viewHeight() - 190)}px`;
+    if (below >= Math.min(cap, 280) || (below >= above && below >= CARD_MIN_ROOM)) {
+      el.style.top = `${rect.bottom + 10}px`;
       el.style.bottom = '';
-      el.style.maxHeight = `${Math.max(190, below)}px`;
-    } else {
+      el.style.maxHeight = `${Math.min(cap, below)}px`;
+    } else if (above >= CARD_MIN_ROOM) {
       el.style.top = '';
       el.style.bottom = `${viewHeight() - rect.top + 10}px`;
-      el.style.maxHeight = `${Math.max(190, above)}px`;
+      el.style.maxHeight = `${Math.min(cap, above)}px`;
+    } else {
+      // 选区很长、上下都没有空位：贴着屏幕下沿放，盖住一部分选区，整张卡片仍在屏幕里、标题栏能拖
+      el.style.top = '';
+      el.style.bottom = '12px';
+      el.style.maxHeight = `${cap}px`;
     }
   }
 
@@ -633,7 +646,8 @@
         el.style.left = `${Math.max(0, Math.min(e.clientX - dx, viewWidth() - 60))}px`;
         el.style.top = `${Math.max(0, Math.min(e.clientY - dy, viewHeight() - 40))}px`;
         el.style.bottom = '';
-        el.style.maxHeight = `${Math.max(190, viewHeight() - Math.max(0, e.clientY - dy) - 12)}px`;
+        // 高度上限不跟着位置变，不然往下拖时下沿会钉在屏幕底、只有上半截在动
+        el.style.maxHeight = `${cardMaxHeight()}px`;
         if (card) card.pinned = true;
       };
       const up = () => {

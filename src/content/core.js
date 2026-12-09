@@ -890,6 +890,8 @@ svg { flex: none; display: block; }
   overflow: hidden;
   cursor: pointer;
   user-select: text;
+  /* 卡片到了高度上限时只让正文让位，原文预览不跟着被压扁 */
+  flex-shrink: 0;
 }
 .card-source.expanded { display: block; max-height: 96px; overflow-y: auto; }
 

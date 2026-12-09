@@ -802,6 +802,22 @@ async function renderShortcuts() {
   }));
 }
 
+function renderSendKey() {
+  const key = settings.sidepanelSendKey === 'ctrl-enter' ? 'ctrl-enter' : 'enter';
+  for (const button of $('send-key').children) button.classList.toggle('active', button.dataset.key === key);
+  $('send-key-help').textContent = key === 'enter'
+    ? '按 Enter 执行，Shift+Enter 换行'
+    : '按 Ctrl+Enter 执行，Enter 换行';
+}
+
+$('send-key').addEventListener('click', (event) => {
+  const key = event.target.closest('button')?.dataset.key;
+  if (!key) return;
+  settings.sidepanelSendKey = key;
+  renderSendKey();
+  queueSave({ sidepanelSendKey: key }, 0);
+});
+
 $('edit-shortcuts').addEventListener('click', () => chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }));
 $('about').textContent = `OmniTranslate ${chrome.runtime.getManifest().version} · 设置和 API Key 只保存在本机`;
 
@@ -812,6 +828,7 @@ onSettingsChanged((next) => {
   renderEditor();
   renderTranslation();
   renderInteractions();
+  renderSendKey();
 });
 
 // 离开页面前把还没写入的修改存掉。visibilitychange 比 pagehide 早，关标签页时异步写入更有机会完成
@@ -827,4 +844,5 @@ renderProviderList();
 renderEditor(true);
 renderTranslation();
 renderInteractions();
+renderSendKey();
 renderShortcuts();

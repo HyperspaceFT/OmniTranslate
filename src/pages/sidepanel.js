@@ -145,6 +145,9 @@ function renderSettings() {
 
   populateModelSelect($('model-select'), sel, catalog);
   $('target-lang').value = settings.targetLang;
+  $('input').placeholder = settings.sidepanelSendKey === 'ctrl-enter'
+    ? '输入或粘贴文字，Ctrl+Enter 执行'
+    : '输入或粘贴文字，Enter 执行，Shift+Enter 换行';
 
   // Fast 按钮（仅支持时显示）
   const fastBtn = $('fast-toggle');
@@ -427,7 +430,11 @@ onSettingsChanged((next) => {
 $('run').addEventListener('click', run);
 $('input').addEventListener('input', updateCount);
 $('input').addEventListener('keydown', (event) => {
-  if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+  // 输入法选字时的回车只是确认候选词，不能当成执行
+  if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
+  // Ctrl+Enter 两种设置下都执行；单按 Enter 只在「Enter 执行」时执行，这时 Shift+Enter 留给换行
+  const plain = !event.shiftKey && !event.altKey && settings.sidepanelSendKey !== 'ctrl-enter';
+  if (event.ctrlKey || event.metaKey || plain) {
     event.preventDefault();
     run();
   }

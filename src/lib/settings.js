@@ -60,6 +60,8 @@ export const DEFAULT_SETTINGS = {
   disabledSites: [],
   // 打开就自动翻译的网站（hostname）
   autoTranslateSites: [],
+  // 侧边栏输入框里按什么键执行：'enter' Enter 执行、Shift+Enter 换行（默认） | 'ctrl-enter' Ctrl+Enter 执行、Enter 换行
+  sidepanelSendKey: 'enter',
   providers: defaultProviders(),
 };
 
@@ -120,6 +122,7 @@ export function normalizeSettings(saved) {
   base.floatingBallDisabledSites = cleanSites(base.floatingBallDisabledSites);
   base.disabledSites = cleanSites(base.disabledSites);
   base.autoTranslateSites = cleanSites(base.autoTranslateSites);
+  if (base.sidepanelSendKey !== 'ctrl-enter') base.sidepanelSendKey = 'enter';
   return base;
 }
 
