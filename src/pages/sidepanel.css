@@ -35,12 +35,13 @@ main { padding: 12px 12px 24px; display: flex; flex-direction: column; gap: 12px
   min-width: 0;
   height: 36px;
 }
+.page-toggle svg { color: var(--ink-3); }
 .page-toggle kbd {
   margin-left: 2px;
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 400;
-  opacity: 0.72;
+  color: var(--ink-3);
 }
 .page-more {
   flex: none;
@@ -84,6 +85,7 @@ main { padding: 12px 12px 24px; display: flex; flex-direction: column; gap: 12px
   gap: 12px;
   padding-top: 12px;
   border-top: 1px solid var(--rule);
+  animation: drop 0.2s var(--ease);
 }
 .page-section {
   display: flex;
@@ -138,10 +140,13 @@ main { padding: 12px 12px 24px; display: flex; flex-direction: column; gap: 12px
   white-space: nowrap;
 }
 
-/* 任务：文字标签，当前项加粗并在细线上压一段墨线 */
+/* 任务：文字标签，当前项加粗并在细线上压一段墨线。
+   上面多留 8px：网页翻译是一组，任务、输入、结果是另一组，组和组之间比组内松 */
 .tasks {
+  position: relative;
   display: flex;
   gap: 16px;
+  margin-top: 8px;
   padding: 0 12px;
   border-bottom: 1px solid var(--rule);
 }
@@ -156,15 +161,19 @@ main { padding: 12px 12px 24px; display: flex; flex-direction: column; gap: 12px
 .tasks button::before { content: ""; position: absolute; inset: 0 -8px; }
 .tasks button:hover { color: var(--ink); }
 .tasks button.active { color: var(--ink); font-weight: 600; }
-.tasks button.active::after {
+/* 墨线只有一段，换任务时滑到新的标签下面；位置和宽度由 sidepanel.js 的 placeTaskLine 量出来写进这两个变量 */
+.tasks::after {
   content: "";
   position: absolute;
   left: 0;
-  right: 0;
   bottom: -1px;
+  width: var(--line-w, 0);
   height: 2px;
   background: var(--ink);
+  transform: translateX(var(--line-x, 0));
 }
+/* 第一次摆位不要动画，不然打开侧边栏时墨线会从最左边滑过来 */
+.tasks.ready::after { transition: transform 0.24s var(--ease), width 0.24s var(--ease); }
 
 /* 原文：输入区 */
 .input-card {
@@ -217,7 +226,7 @@ textarea#input:focus-visible { outline: none; }
   padding: 4px 8px 8px 12px;
 }
 .spacer { flex: 1; }
-.count { font-size: 11px; font-variant-numeric: tabular-nums; }
+.count { font-size: 12px; font-variant-numeric: tabular-nums; }
 #run { min-width: 72px; height: 30px; }
 /* 还没有输入时，按钮先不抢眼；有字了才变成钢笔蓝 */
 #run.primary.idle { background: var(--rule); color: var(--ink-2); filter: none; }
@@ -240,7 +249,7 @@ textarea#input:focus-visible { outline: none; }
   min-height: 26px;
   max-height: 58vh;
   overflow: auto;
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.7;
   white-space: pre-wrap;
   word-break: break-word;
@@ -258,13 +267,14 @@ textarea#input:focus-visible { outline: none; }
   font-size: 13px;
   line-height: 1.55;
 }
+.output-card { animation: rise 0.24s var(--ease); }
 .output-card .bar { padding: 8px 0 0 12px; }
-.meta { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.meta { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 @keyframes blink { 50% { opacity: 0; } }
 @keyframes pulse { 50% { opacity: 0.35; } }
 
 /* 历史：每条都是一对「原文 / 译文」，译文带一条铅笔灰的引线，悬停时变成钢笔蓝 */
-.history { padding-top: 8px; border-top: 1px solid var(--rule); }
+.history { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--rule); }
 .history-head { display: flex; align-items: center; justify-content: space-between; padding-left: 12px; }
 .history-head > span { display: flex; align-items: center; gap: 6px; font-size: 12px; }
 #history-list { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; }
@@ -277,7 +287,7 @@ textarea#input:focus-visible { outline: none; }
   transition: background 0.14s;
 }
 #history-list li button:hover { background: var(--hover); }
-.h-top { display: flex; gap: 6px; align-items: center; font-size: 11px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.h-top { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .h-task { color: var(--ink-2); }
 .h-text, .h-out { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .h-text { margin-top: 2px; font-size: 12px; color: var(--ink-3); }

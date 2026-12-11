@@ -586,11 +586,6 @@
       effortTrigger,
     ]);
 
-    const source = OT.el('div', {
-      class: 'card-source',
-      title: '点击展开或收起原文',
-      onclick: () => source.classList.toggle('expanded'),
-    });
     const body = OT.el('div', { class: 'card-body', 'aria-live': 'polite' });
 
     const copyBtn = OT.el('button', { class: 'btn', onclick: async () => {
@@ -610,7 +605,7 @@
     const status = OT.el('span', { class: 'status' });
     const foot = OT.el('div', { class: 'card-foot' }, [copyBtn, replaceBtn, sideBtn, retryBtn, status]);
 
-    el.append(head, controls, source, body, foot);
+    el.append(head, controls, body, foot);
     el.addEventListener('mousedown', (event) => {
       // 点卡片里的按钮不让网页选区丢失；正文要能选中复制，所以正文除外
       if (!event.composedPath().includes(body)) event.preventDefault();
@@ -619,7 +614,7 @@
     OT.host().root.append(el);
     return {
       el, tabs, langTrigger, langLabel, modelTrigger, modelLabel, fastBtn, effortTrigger, effortLabel,
-      source, body, copyBtn, replaceBtn, retryBtn, status,
+      body, copyBtn, replaceBtn, retryBtn, status,
     };
   }
 
@@ -677,10 +672,6 @@
     card.targetLang = OT.config.settings.targetLang;
     card.selection = cloneSelection(OT.config.activeSelection);
     if (!card.pinned) placeCard(info.rect);
-    const preview = card.info.text.replace(/\s+/g, ' ').trim();
-    card.source.classList.remove('expanded');
-    card.source.textContent = preview;
-    card.source.title = '点击展开或收起原文';
     run(task);
   }
 

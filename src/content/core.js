@@ -506,6 +506,9 @@
   /* 阴影只表示「这东西浮在别人的网页上」，扩展自己的页面里不用 */
   --shadow: 0 12px 32px -6px rgba(27, 28, 31, 0.18), 0 2px 8px -2px rgba(27, 28, 31, 0.08);
   --shadow-sm: 0 4px 14px rgba(27, 28, 31, 0.14), 0 1px 3px rgba(27, 28, 31, 0.08);
+  /* 带框的按钮和主按钮比面高出 1px，和 pages/common.css 的 --lift 同一个写法 */
+  --lift: 0 1px 2px rgba(27, 28, 31, 0.07);
+  --lift-pen: 0 1px 2px rgba(79, 91, 213, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.16);
   --ease: cubic-bezier(0.23, 1, 0.32, 1);
 }
 @media (prefers-color-scheme: dark) {
@@ -530,6 +533,8 @@
     --ok: #4cc594;
     --shadow: 0 16px 40px -6px rgba(0, 0, 0, 0.6), 0 4px 12px rgba(0, 0, 0, 0.34);
     --shadow-sm: 0 4px 16px rgba(0, 0, 0, 0.45);
+    --lift: 0 1px 2px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    --lift-pen: 0 1px 2px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.24);
   }
 }
 @media print {
@@ -537,7 +542,8 @@
 }
 * { box-sizing: border-box; }
 .ot {
-  font: 13px/1.5 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  /* 这两个 OmniTranslate 开头的字体在 content/page.css 里声明 */
+  font: 13px/1.5 -apple-system, BlinkMacSystemFont, "OmniTranslate Latin", "Segoe UI", "OmniTranslate Han", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
   color: var(--ink);
   letter-spacing: normal;
   text-align: left;
@@ -582,9 +588,10 @@ svg { flex: none; display: block; }
   place-items: center;
   border-radius: 6px;
   color: var(--ink-3);
-  transition: background 0.14s, color 0.14s;
+  transition: background 0.14s, color 0.14s, transform 0.12s var(--ease);
 }
 .icon-btn:hover { background: var(--hover); color: var(--ink); }
+.icon-btn:active { transform: scale(0.92); }
 .btn {
   display: inline-flex;
   align-items: center;
@@ -601,12 +608,13 @@ svg { flex: none; display: block; }
 }
 .btn:hover { background: var(--hover); color: var(--ink); }
 .btn:active { transform: scale(0.97); }
-.btn.subtle { border: 1px solid var(--rule-strong); color: var(--ink); }
+.btn.subtle { border: 1px solid var(--rule-strong); color: var(--ink); box-shadow: var(--lift); }
 .btn.subtle:hover { background: var(--hover); border-color: var(--ink-3); }
 .btn.primary {
   background: var(--pen);
   color: var(--pen-fg);
   font-weight: 600;
+  box-shadow: var(--lift-pen);
 }
 .btn.primary:hover { background: var(--pen); color: var(--pen-fg); filter: brightness(1.08); }
 .btn.done svg { color: var(--ok); }
@@ -878,29 +886,14 @@ svg { flex: none; display: block; }
   font-weight: 600;
 }
 
-/* 引线：原文在上（铅笔灰小字），结果在下（墨色大字），左边一条钢笔蓝细线。全产品同一个写法 */
-.card-source {
-  margin: 12px 16px 0;
-  font-size: 12px;
-  line-height: 1.55;
-  color: var(--ink-3);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  cursor: pointer;
-  user-select: text;
-  /* 卡片到了高度上限时只让正文让位，原文预览不跟着被压扁 */
-  flex-shrink: 0;
-}
-.card-source.expanded { display: block; max-height: 96px; overflow-y: auto; }
-
+/* 引线：结果用墨色大字，左边一条钢笔蓝细线，全产品同一个写法。
+   卡片里不重复原文：原文就是网页上选中的那段，紧挨着卡片 */
 .card-body {
-  margin: 8px 8px 14px 16px;
+  margin: 14px 8px 14px 16px;
   padding: 0 8px 0 12px;
   border-left: 2px solid var(--pen);
   overflow: auto;
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.7;
   white-space: pre-wrap;
   word-break: break-word;
@@ -920,7 +913,7 @@ svg { flex: none; display: block; }
 .md > :last-child { margin-bottom: 0; }
 .md ul, .md ol { padding-left: 1.4em; }
 .md li { margin: 0.2em 0; }
-.md h3, .md h4, .md h5, .md h6 { margin: 0.6em 0 0.3em; font-size: 15px; font-weight: 600; }
+.md h3, .md h4, .md h5, .md h6 { margin: 0.6em 0 0.3em; font-size: 16px; font-weight: 600; }
 .md > :first-child { margin-top: 0; }
 .md blockquote { padding-left: 10px; border-left: 2px solid var(--rule-strong); color: var(--ink-2); }
 .md code { font-family: ui-monospace, Consolas, monospace; font-size: 0.87em; background: var(--hover); padding: 1px 5px; border-radius: 4px; }
@@ -946,7 +939,7 @@ svg { flex: none; display: block; }
   border-top: 1px solid var(--rule);
 }
 .card-foot .btn { padding: 0 8px; }
-.status { margin-left: auto; padding-right: 6px; font-size: 11px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 170px; }
+.status { margin-left: auto; padding-right: 6px; font-size: 12px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 170px; }
 
 /* ---------- 边缘悬浮球：书口上的检索标——一枚贴在页面边缘的「译」字印章 ---------- */
 .dock-ball {
@@ -1081,7 +1074,7 @@ svg { flex: none; display: block; }
   background: var(--sheet);
   color: var(--ink);
   font-weight: 600;
-  box-shadow: 0 0 0 1px var(--rule);
+  box-shadow: 0 0 0 1px var(--rule), var(--lift);
 }
 
 .dock-error {

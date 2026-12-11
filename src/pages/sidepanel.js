@@ -107,7 +107,6 @@ function renderPageControls() {
   const toggle = $('toggle-page');
   toggle.disabled = !activeSite;
   toggle.classList.toggle('active', Boolean(pageState?.active));
-  toggle.classList.toggle('primary', !pageState?.active);
   $('toggle-label').textContent = !activeSite ? '这个页面不能翻译' : pageState?.active ? '显示原文' : '翻译此页面';
 
   for (const button of $('page-mode').children) button.classList.toggle('active', button.dataset.mode === settings.pageMode);
@@ -225,9 +224,26 @@ function setTask(id) {
     button.classList.toggle('active', button.dataset.task === id);
     button.setAttribute('aria-selected', button.dataset.task === id);
   }
+  placeTaskLine();
   $('lang-wrap').hidden = !TASKS[id].usesLanguage;
   renderRunButton();
 }
+
+// 把任务标签下面那段墨线摆到当前标签底下（样式见 sidepanel.css 的 .tasks::after）
+function placeTaskLine() {
+  const tasks = $('tasks');
+  const active = tasks.querySelector('.active');
+  // 侧边栏还没显示出来时量不到宽度，等下面的 ResizeObserver 再摆一次
+  if (!active?.offsetWidth) return;
+  tasks.style.setProperty('--line-x', `${active.offsetLeft}px`);
+  tasks.style.setProperty('--line-w', `${active.offsetWidth}px`);
+  // 第一次摆位不要动画：先让浏览器按新位置算完样式，再打开过渡
+  if (!tasks.classList.contains('ready')) {
+    void tasks.offsetWidth;
+    tasks.classList.add('ready');
+  }
+}
+new ResizeObserver(placeTaskLine).observe($('tasks'));
 
 function renderRunButton() {
   $('run-label').textContent = controller ? '停止' : TASKS[task].label;
@@ -302,6 +318,7 @@ async function run() {
   format = TASKS[task].format;
   $('meta').textContent = '';
   renderOutput('', { running: true });
+  setShown(0);
 
   const runningTask = task;
   const sel = resolveTaskSelection(settings, runningTask);
@@ -328,11 +345,13 @@ async function run() {
         if (isCurrent()) renderSoon(partial);
       },
     });
+    const at = Date.now();
     if (isCurrent()) {
       cancelScheduledRender();
       renderOutput(result.text);
+      shownAt = at;
     }
-    saveHistory({ task: runningTask, input: text, output: result.text, format, at: Date.now() });
+    saveHistory({ task: runningTask, input: text, output: result.text, format, at });
   } catch (error) {
     if (!isCurrent()) return;
     cancelScheduledRender();
@@ -355,6 +374,15 @@ function cancelRun() {
 
 // ---------- 历史记录 ----------
 
+// 结果区正在显示的那条历史（用保存时间认）：它的原文和结果就在上面，列表里先不列，等结果区换成别的内容再列出来。
+// 只记在内存里：关掉侧边栏再打开时结果区是空的，所有历史照常列出
+let shownAt = 0;
+let historyList = [];
+function setShown(at) {
+  shownAt = at;
+  renderHistory(historyList);
+}
+
 async function loadHistory() {
   const { [HISTORY_KEY]: list } = await chrome.storage.local.get(HISTORY_KEY);
   return Array.isArray(list) ? list : [];
@@ -368,8 +396,10 @@ async function saveHistory(entry) {
 }
 
 function renderHistory(list) {
-  $('history').hidden = !list.length;
-  $('history-list').replaceChildren(...list.map((entry) => {
+  historyList = list;
+  const listed = list.filter((entry) => entry.at !== shownAt);
+  $('history').hidden = !listed.length;
+  $('history-list').replaceChildren(...listed.map((entry) => {
     const li = document.createElement('li');
     const button = document.createElement('button');
     const top = document.createElement('span');
@@ -395,6 +425,7 @@ function renderHistory(list) {
       format = entry.format ?? TASKS[task].format;
       $('meta').textContent = '';
       renderOutput(entry.output);
+      setShown(entry.at);
     });
     li.append(button);
     return li;

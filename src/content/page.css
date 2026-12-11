@@ -1,3 +1,16 @@
+/* 浮层界面（划词工具栏、结果卡片、悬浮球面板）用的字体。浮层自己的样式表在 Shadow DOM 里，@font-face 写在那里不生效，所以放在这个注入到页面的样式表里。
+   和 pages/common.css 开头的两条是同一个写法：声明了字重范围，可变字体才有连续的字重；机器上没有这两个字体时不生效 */
+@font-face {
+  font-family: "OmniTranslate Latin";
+  src: local("Segoe UI Variable Text");
+  font-weight: 300 700;
+}
+@font-face {
+  font-family: "OmniTranslate Han";
+  src: local("Noto Sans SC");
+  font-weight: 100 900;
+}
+
 /* 网页翻译插进页面的译文。由 manifest 注入，不受网页 CSP 限制 */
 /* 双语对照模式下默认淡化译文，与原文形成清晰的阅读层次；悬停时轻柔提亮方便细读 */
 omni-tr {

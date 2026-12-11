@@ -1,4 +1,17 @@
 /* 侧边栏、设置页共用的样式（方向：页边批注——纸、墨、一支蓝墨水钢笔；强调色只用一个纯色，取自扩展图标。跟随系统浅色 / 深色） */
+/* 界面字体：Windows 自带的系统字体（微软雅黑）只有常规和粗体两档，中等字重显示不出来、强调又一下跳到粗体。
+   Segoe UI Variable 和 Noto Sans SC 是可变字体，按名字直接用只能拿到固定的几档，声明字重范围之后才是连续的。
+   机器上没有这两个字体时这两条不生效，字体栈接着往后找，样子和以前一样 */
+@font-face {
+  font-family: "OmniTranslate Latin";
+  src: local("Segoe UI Variable Text");
+  font-weight: 300 700;
+}
+@font-face {
+  font-family: "OmniTranslate Han";
+  src: local("Noto Sans SC");
+  font-weight: 100 900;
+}
 :root {
   color-scheme: light dark;
   /* 面：纸（页面底）→ 页（内容面）→ 淡染（页内的安静色带）→ 凹槽（分段轨道、标签底） */
@@ -30,9 +43,12 @@
   --ease: cubic-bezier(0.23, 1, 0.32, 1);
   /* 页面本身是平的；只有浮在页面上的下拉列表带阴影 */
   --pop-shadow: 0 12px 32px -6px rgba(27, 28, 31, 0.18), 0 2px 8px -2px rgba(27, 28, 31, 0.08);
+  /* 能按下去的东西（带框的按钮、分段选择里选中的那一格）比纸面高出 1px，不然只是一个画了框的方块 */
+  --lift: 0 1px 2px rgba(27, 28, 31, 0.07);
+  --lift-pen: 0 1px 2px rgba(79, 91, 213, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.16);
   --check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7.4l2.6 2.6L11 4.4'/%3E%3C/svg%3E");
   --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%236c6d73' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E");
-  font: 13px/1.55 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font: 13px/1.55 -apple-system, BlinkMacSystemFont, "OmniTranslate Latin", "Segoe UI", "OmniTranslate Han", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
   color: var(--ink);
   background: var(--sheet);
 }
@@ -58,6 +74,9 @@
     --danger-soft: rgba(240, 128, 128, 0.13);
     --ok: #4cc594;
     --pop-shadow: 0 16px 40px -6px rgba(0, 0, 0, 0.6), 0 4px 12px rgba(0, 0, 0, 0.34);
+    /* 深色底上阴影看不出来，主要靠上沿的一线高光 */
+    --lift: 0 1px 2px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    --lift-pen: 0 1px 2px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.24);
     --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23929290' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E");
   }
 }
@@ -102,7 +121,8 @@ button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-
   background: var(--sheet);
   font-weight: 500;
   white-space: nowrap;
-  transition: background 0.14s, border-color 0.14s, color 0.14s, filter 0.14s, transform 0.12s var(--ease);
+  box-shadow: var(--lift);
+  transition: background 0.14s, border-color 0.14s, color 0.14s, filter 0.14s, box-shadow 0.14s, transform 0.12s var(--ease);
 }
 .btn:not(:disabled):hover { background: color-mix(in srgb, var(--ink) 6%, var(--sheet)); }
 .btn:not(:disabled):active { transform: scale(0.97); }
@@ -111,12 +131,13 @@ button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-
   border-color: transparent;
   color: var(--pen-fg);
   font-weight: 600;
+  box-shadow: var(--lift-pen);
 }
 .btn.primary:not(:disabled):hover {
   background: var(--pen);
   filter: brightness(1.08);
 }
-.btn.ghost { border-color: transparent; background: none; color: var(--ink-2); }
+.btn.ghost { border-color: transparent; background: none; color: var(--ink-2); box-shadow: none; }
 .btn.ghost:not(:disabled):hover { background: var(--hover); color: var(--ink); }
 .btn.small { height: 28px; padding: 0 10px; font-size: 12px; border-radius: var(--r-sm); }
 
@@ -127,9 +148,10 @@ button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-
   place-items: center;
   border-radius: var(--r-sm);
   color: var(--ink-3);
-  transition: background 0.14s, color 0.14s;
+  transition: background 0.14s, color 0.14s, transform 0.12s var(--ease);
 }
 .icon-btn:hover { background: var(--hover); color: var(--ink); }
+.icon-btn:not(:disabled):active { transform: scale(0.92); }
 
 input[type="text"], input[type="password"], input[type="number"], input[type="url"], input[type="search"], select, textarea {
   font: inherit;
@@ -312,7 +334,7 @@ input::placeholder, textarea::placeholder { color: var(--ink-3); opacity: 0.8; }
   background: var(--sheet);
   color: var(--ink);
   font-weight: 600;
-  box-shadow: 0 0 0 1px var(--rule);
+  box-shadow: 0 0 0 1px var(--rule), var(--lift);
 }
 
 .muted { color: var(--ink-3); }
@@ -324,13 +346,17 @@ input::placeholder, textarea::placeholder { color: var(--ink-3); opacity: 0.8; }
 .md > :last-child { margin-bottom: 0; }
 .md ul, .md ol { padding-left: 1.4em; }
 .md li { margin: 0.2em 0; }
-.md h3, .md h4, .md h5, .md h6 { margin: 0.6em 0 0.3em; font-size: 15px; font-weight: 600; }
+.md h3, .md h4, .md h5, .md h6 { margin: 0.6em 0 0.3em; font-size: 16px; font-weight: 600; }
 .md > :first-child { margin-top: 0; }
 .md blockquote { padding-left: 10px; border-left: 2px solid var(--rule-strong); color: var(--ink-2); }
 .md code { font-family: ui-monospace, Consolas, monospace; font-size: 0.87em; background: var(--hover); padding: 1px 5px; border-radius: 4px; }
 .md pre { background: var(--well); padding: 8px 12px; border-radius: var(--r-md); overflow: auto; }
 .md pre code { background: none; padding: 0; }
 .md hr { border: 0; border-top: 1px solid var(--rule); }
+
+/* 出现时的动作：新冒出来的一块内容从下面浮上来，从按钮底下展开的抽屉从上面落下来 */
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+@keyframes drop { from { opacity: 0; transform: translateY(-6px); } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
